@@ -274,7 +274,7 @@
         }
 
         #videoSelector {
-            max-width: 135px;
+            max-width: 155px;
         }
 
         .volume-box {
@@ -306,7 +306,7 @@
             .bottom-bar { padding: 6px 8px; gap: 6px; }
             button, select, input[type="text"] { padding: 5px 8px; font-size: 12px; }
             #playlistInput { padding-right: 26px; }
-            #videoSelector { max-width: 120px; }
+            #videoSelector { max-width: 135px; }
             input[type="range"] { width: 58px; }
         }
     </style>
@@ -410,7 +410,14 @@
         var lastPlaylistSignature = "";
         var consecutiveErrors = 0;
         var loadCheckTimer = null;
+        var skipTimer = null;
+        var stallWatchdogTimer = null;
         var pendingRestorePlaylistId = null;
+
+        // 強化容錯狀態追蹤
+        var failedIndices = new Set();
+        var lastKnownIndex = 0;
+        var skipDirection = 1; // 1 = 往後跳, -1 = 往前跳
 
         // 讀取所有清單的播放紀錄
         function getAllProgress() {
@@ -490,12 +497,36 @@
         silentAudio.loop = true;
         silentAudio.src = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
 
+        function clearAllTimers() {
+            clearTimeout(loadCheckTimer);
+            clearTimeout(skipTimer);
+            clearTimeout(stallWatchdogTimer);
+        }
+
+        // 啟動防卡死看門狗：若切歌或跳轉後 6 秒仍未成功進入播放/暫停，視為該首受限並自動跳過
+        function armStallWatchdog(targetIndex) {
+            clearTimeout(stallWatchdogTimer);
+            stallWatchdogTimer = setTimeout(function() {
+                if (!player || typeof player.getPlayerState !== 'function') return;
+                const state = player.getPlayerState();
+                if (state !== YT.PlayerState.PLAYING && state !== YT.PlayerState.PAUSED) {
+                    if (typeof targetIndex === 'number') {
+                        lastKnownIndex = targetIndex;
+                    }
+                    handleUnplayableTrack("載入逾時或影片受限");
+                }
+            }, 6000);
+        }
+
         // 徹底清除目前播放器與狀態（確保舊清單不會繼續播放）
         function destroyCurrentPlayer(message, keepPlaylistId) {
-            clearTimeout(loadCheckTimer);
+            clearAllTimers();
             lastPlaylistSignature = "";
             consecutiveErrors = 0;
             pendingRestorePlaylistId = null;
+            failedIndices.clear();
+            lastKnownIndex = 0;
+            skipDirection = 1;
 
             if (!keepPlaylistId) {
                 playlistId = "";
@@ -562,8 +593,10 @@
             }
 
             if (targetIndex > 0 || (targetIndex === 0 && player.getPlaylistIndex() !== 0)) {
+                lastKnownIndex = targetIndex;
                 statusText.innerText = "續播上次曲目：第 " + (targetIndex + 1) + " 首...";
                 videoSelector.value = targetIndex;
+                armStallWatchdog(targetIndex);
                 player.playVideoAt(targetIndex);
                 return true;
             }
@@ -596,14 +629,14 @@
                 }
             });
 
-            // 設定載入逾時檢查：若清單無效、私人或無內容則清除並提示
+            // 僅在完全沒有任何回應且清單為空時觸發逾時（若正在跳過錯誤曲目會自動清除此計時器）
             loadCheckTimer = setTimeout(function() {
                 if (!player || typeof player.getPlaylist !== 'function') return;
                 const list = player.getPlaylist();
-                if (!list || list.length === 0) {
-                    destroyCurrentPlayer("清單載入失敗（無效網址、私人清單或無可播曲目），已清除原清單", false);
+                if ((!list || list.length === 0) && consecutiveErrors === 0) {
+                    destroyCurrentPlayer("清單載入逾時（無效網址或私人清單），已清除原清單", false);
                 }
-            }, 7000);
+            }, 8000);
         }
 
         function onYouTubeIframeAPIReady() {
@@ -636,20 +669,102 @@
             // 若無上次紀錄或已在目標曲目，直接開始播放
             const jumped = restoreSavedVideoIfNeeded();
             if (!jumped) {
+                armStallWatchdog(0);
                 event.target.playVideo();
             }
         }
 
-        function onPlayerError(event) {
-            consecutiveErrors++;
-            const playlist = (player && typeof player.getPlaylist === 'function') ? player.getPlaylist() : null;
+        // 統一處理「私人影片 / 未開放嵌入 / 載入卡住」的自動跳轉邏輯
+        function handleUnplayableTrack(reasonText) {
+            clearTimeout(loadCheckTimer);
+            clearTimeout(skipTimer);
 
-            if (playlist && playlist.length > 1 && consecutiveErrors < Math.min(10, playlist.length)) {
-                statusText.innerText = "此曲目無法播放，自動跳下一首...";
-                player.nextVideo();
-            } else {
-                destroyCurrentPlayer("清單內容無法外部播放或已失效，已清除原清單", false);
+            if (!player) return;
+            const playlist = (typeof player.getPlaylist === 'function') ? player.getPlaylist() : null;
+
+            // 情況 A：已成功取得清單陣列，改用索引精準跳過所有連續無法播放的曲目
+            if (playlist && playlist.length > 0) {
+                if (lastPlaylistSignature !== playlist.join(',')) {
+                    updateSelector();
+                }
+
+                let currentIdx = (typeof player.getPlaylistIndex === 'function') ? player.getPlaylistIndex() : -1;
+                if (currentIdx < 0 || currentIdx >= playlist.length) {
+                    currentIdx = lastKnownIndex;
+                }
+
+                failedIndices.add(currentIdx);
+
+                // 在下拉選單中標記該首無法播放
+                const opt = videoSelector.querySelector(`option[value="${currentIdx}"]`);
+                if (opt && !opt.text.includes("無法播放")) {
+                    opt.text = `第 ${currentIdx + 1} 首 (無法播放)`;
+                }
+
+                // 僅當整份清單每一首皆無法播放時才停止，不清空清單介面
+                if (failedIndices.size >= playlist.length) {
+                    clearTimeout(stallWatchdogTimer);
+                    const msg = "此清單內所有曲目皆為私人或未開放外部嵌入播放";
+                    statusText.innerText = msg;
+                    audioCoverTitle.innerText = msg;
+                    playPauseBtn.innerText = "▶ 播放";
+                    waveBars.classList.add("paused");
+                    silentAudio.pause();
+                    return;
+                }
+
+                // 尋找下一首尚未失效的索引（依 skipDirection 往前或往後循環搜尋）
+                let nextIdx = currentIdx;
+                for (let step = 1; step <= playlist.length; step++) {
+                    const candidate = (currentIdx + step * skipDirection + playlist.length) % playlist.length;
+                    if (!failedIndices.has(candidate)) {
+                        nextIdx = candidate;
+                        break;
+                    }
+                }
+
+                lastKnownIndex = nextIdx;
+                videoSelector.value = nextIdx;
+
+                const skipMsg = `第 ${currentIdx + 1} 首${reasonText}，自動跳至第 ${nextIdx + 1} 首...`;
+                statusText.innerText = skipMsg;
+                audioCoverTitle.innerText = skipMsg;
+
+                skipTimer = setTimeout(function() {
+                    if (player && typeof player.playVideoAt === 'function') {
+                        armStallWatchdog(nextIdx);
+                        player.playVideoAt(nextIdx);
+                    }
+                }, 350);
+                return;
             }
+
+            // 情況 B：開頭連續幾首私人/禁嵌入導致 getPlaylist() 尚未回傳陣列，主動推進佇列直到取得清單
+            consecutiveErrors++;
+            if (consecutiveErrors <= 15) {
+                const probeMsg = `首部曲目${reasonText}，嘗試略過並取得清單 (${consecutiveErrors})...`;
+                statusText.innerText = probeMsg;
+                audioCoverTitle.innerText = probeMsg;
+
+                skipTimer = setTimeout(function() {
+                    if (!player) return;
+                    const refreshedList = (typeof player.getPlaylist === 'function') ? player.getPlaylist() : null;
+                    if (refreshedList && refreshedList.length > 0) {
+                        handleUnplayableTrack(reasonText);
+                        return;
+                    }
+                    if (typeof player.nextVideo === 'function') {
+                        armStallWatchdog(consecutiveErrors);
+                        player.nextVideo();
+                    }
+                }, 450);
+            } else {
+                destroyCurrentPlayer("無法取得清單內容（可能為私人清單、無效網址或全數禁止嵌入）", false);
+            }
+        }
+
+        function onPlayerError(event) {
+            handleUnplayableTrack("無法播放（私人或未開放嵌入）");
         }
 
         function updateSelector() {
@@ -662,7 +777,9 @@
                 playlist.forEach(function(videoId, index) {
                     var option = document.createElement('option');
                     option.value = index;
-                    option.text = "第 " + (index + 1) + " 首";
+                    option.text = failedIndices.has(index)
+                        ? `第 ${index + 1} 首 (無法播放)`
+                        : `第 ${index + 1} 首`;
                     videoSelector.appendChild(option);
                 });
             } else {
@@ -689,13 +806,23 @@
                 }
 
                 if (event.data == YT.PlayerState.CUED) {
+                    armStallWatchdog(player.getPlaylistIndex());
                     player.playVideo();
                     return;
                 }
 
+                // 成功進入播放狀態：清除所有錯誤與看門狗計時
+                clearTimeout(skipTimer);
+                clearTimeout(stallWatchdogTimer);
                 consecutiveErrors = 0;
+                skipDirection = 1;
 
                 var currentIndex = player.getPlaylistIndex();
+                if (currentIndex >= 0) {
+                    lastKnownIndex = currentIndex;
+                    failedIndices.delete(currentIndex);
+                }
+
                 var currentVideoId = "未知 ID";
                 var videoData = player.getVideoData();
                 if (videoData && videoData.video_id) {
@@ -709,6 +836,8 @@
                 }
 
                 if (videoSelector && currentIndex >= 0) {
+                    const opt = videoSelector.querySelector(`option[value="${currentIndex}"]`);
+                    if (opt) opt.text = `第 ${currentIndex + 1} 首`;
                     videoSelector.value = currentIndex;
                 }
 
@@ -742,6 +871,7 @@
                 }
 
             } else if (event.data == YT.PlayerState.PAUSED) {
+                clearTimeout(stallWatchdogTimer);
                 playPauseBtn.innerText = "▶ 播放";
                 waveBars.classList.add("paused");
                 silentAudio.pause();
@@ -750,6 +880,7 @@
                 }
             } else if (event.data == YT.PlayerState.BUFFERING) {
                 statusText.innerText = "載入緩衝中...";
+                armStallWatchdog(lastKnownIndex);
             }
         }
 
@@ -764,10 +895,10 @@
                 if (player) player.pauseVideo();
             });
             navigator.mediaSession.setActionHandler('previoustrack', function() {
-                if (player) player.previousVideo();
+                playPreviousValidTrack();
             });
             navigator.mediaSession.setActionHandler('nexttrack', function() {
-                if (player) player.nextVideo();
+                playNextValidTrack();
             });
             navigator.mediaSession.setActionHandler('seekbackward', function() {
                 if (player) player.seekTo(Math.max(0, player.getCurrentTime() - 10), true);
@@ -905,13 +1036,74 @@
 
         function jumpToVideo(index) {
             pendingRestorePlaylistId = null;
-            if (player) player.playVideoAt(parseInt(index, 10));
+            skipDirection = 1;
+            const targetIdx = parseInt(index, 10);
+            if (!isNaN(targetIdx)) {
+                failedIndices.delete(targetIdx); // 允許使用者手動重試該首
+                lastKnownIndex = targetIdx;
+                if (player) {
+                    armStallWatchdog(targetIdx);
+                    player.playVideoAt(targetIdx);
+                }
+            }
+        }
+
+        function playNextValidTrack() {
+            pendingRestorePlaylistId = null;
+            skipDirection = 1;
+            if (!player) return;
+
+            const playlist = (typeof player.getPlaylist === 'function') ? player.getPlaylist() : null;
+            if (playlist && playlist.length > 0 && failedIndices.size < playlist.length) {
+                let currentIdx = player.getPlaylistIndex();
+                if (currentIdx < 0) currentIdx = lastKnownIndex;
+
+                for (let step = 1; step <= playlist.length; step++) {
+                    const candidate = (currentIdx + step) % playlist.length;
+                    if (!failedIndices.has(candidate)) {
+                        lastKnownIndex = candidate;
+                        videoSelector.value = candidate;
+                        armStallWatchdog(candidate);
+                        player.playVideoAt(candidate);
+                        return;
+                    }
+                }
+            }
+            armStallWatchdog(lastKnownIndex + 1);
+            player.nextVideo();
+        }
+
+        function playPreviousValidTrack() {
+            pendingRestorePlaylistId = null;
+            skipDirection = -1;
+            if (!player) return;
+
+            const playlist = (typeof player.getPlaylist === 'function') ? player.getPlaylist() : null;
+            if (playlist && playlist.length > 0 && failedIndices.size < playlist.length) {
+                let currentIdx = player.getPlaylistIndex();
+                if (currentIdx < 0) currentIdx = lastKnownIndex;
+
+                for (let step = 1; step <= playlist.length; step++) {
+                    const candidate = (currentIdx - step + playlist.length) % playlist.length;
+                    if (!failedIndices.has(candidate)) {
+                        lastKnownIndex = candidate;
+                        videoSelector.value = candidate;
+                        armStallWatchdog(candidate);
+                        player.playVideoAt(candidate);
+                        return;
+                    }
+                }
+            }
+            armStallWatchdog(Math.max(0, lastKnownIndex - 1));
+            player.previousVideo();
         }
 
         function shuffleAndPlay() {
             pendingRestorePlaylistId = null;
+            skipDirection = 1;
             if (!player) return;
             player.setShuffle(true);
+            armStallWatchdog(0);
             player.playVideoAt(0);
             statusText.innerText = "隨機模式已啟動";
         }
@@ -922,6 +1114,7 @@
             if (state === YT.PlayerState.PLAYING) {
                 player.pauseVideo();
             } else {
+                armStallWatchdog(lastKnownIndex);
                 player.playVideo();
             }
         }
@@ -980,14 +1173,8 @@
         idShow.addEventListener('click', cpyID);
         document.getElementById('audioOnlyBtn').addEventListener('click', toggleAudioOnly);
         document.getElementById('playPauseBtn').addEventListener('click', togglePlayPause);
-        document.getElementById('dwonBtn').addEventListener('click', function() {
-            pendingRestorePlaylistId = null;
-            if (player) player.nextVideo();
-        });
-        document.getElementById('upBtn').addEventListener('click', function() {
-            pendingRestorePlaylistId = null;
-            if (player) player.previousVideo();
-        });
+        document.getElementById('dwonBtn').addEventListener('click', playNextValidTrack);
+        document.getElementById('upBtn').addEventListener('click', playPreviousValidTrack);
         document.getElementById('playBtn').addEventListener('click', shuffleAndPlay);
         videoSelector.addEventListener('change', function() { jumpToVideo(this.value); });
 
