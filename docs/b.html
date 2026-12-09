@@ -224,13 +224,21 @@
             </button>
         </div>
 
-        <!-- 播放錯誤提示 -->
-        <div id="error-banner" class="hidden bg-red-950/90 border-b border-red-500/30 px-3 py-2 text-xs text-red-200 flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2 min-w-0">
-                <i class="fa-solid fa-triangle-exclamation text-red-400 shrink-0"></i>
-                <span id="error-message" class="truncate">發生錯誤，請檢查網址是否正確。</span>
+        <!-- 播放錯誤提示與 YouTube 外連 -->
+        <div id="error-banner" class="hidden bg-red-950/95 border-b border-red-500/30 px-3 py-2 text-xs text-red-200 flex items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 min-w-0 flex-1">
+                <div class="flex items-center gap-2 min-w-0">
+                    <i class="fa-solid fa-triangle-exclamation text-red-400 shrink-0"></i>
+                    <span id="error-message" class="break-words">發生錯誤，請檢查網址是否正確。</span>
+                </div>
+                <a id="error-yt-link" href="#" target="_blank" rel="noopener noreferrer"
+                    class="hidden inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/50 text-emerald-300 hover:text-emerald-200 font-medium underline underline-offset-2 transition-colors break-all">
+                    <i class="fa-brands fa-youtube text-red-400 shrink-0"></i>
+                    <span id="error-yt-link-text"></span>
+                    <i class="fa-solid fa-arrow-up-right-from-square text-[10px] shrink-0"></i>
+                </a>
             </div>
-            <button onclick="hideError()" class="text-red-400 hover:text-red-200 p-1 shrink-0">
+            <button onclick="hideError()" class="text-red-400 hover:text-red-200 p-1 shrink-0 self-start sm:self-center">
                 <i class="fa-solid fa-xmark"></i>
             </button>
         </div>
@@ -257,6 +265,25 @@
                 <i class="fa-solid fa-wand-magic-sparkles text-emerald-400"></i>
                 <span>載入範例音訊測試</span>
             </button>
+        </div>
+
+        <!-- 無法嵌入播放時的中央外連引導卡片 -->
+        <div id="playback-error-overlay" class="hidden absolute inset-0 z-20 bg-emeraldDark-950/92 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center">
+            <div class="max-w-md w-full bg-emeraldDark-900 border border-red-500/30 rounded-2xl p-6 shadow-2xl flex flex-col items-center">
+                <div class="w-12 h-12 rounded-full bg-red-500/15 border border-red-500/30 flex items-center justify-center text-red-400 mb-3">
+                    <i class="fa-brands fa-youtube text-xl"></i>
+                </div>
+                <p id="overlay-error-title" class="text-sm sm:text-base font-semibold text-emerald-50 mb-1.5">無法在此內嵌播放器中播放</p>
+                <p id="overlay-error-desc" class="text-xs text-emerald-300/75 mb-4">此影片可能已停用嵌入播放或限制外部存取，請點擊下方連結前往 YouTube 開啟：</p>
+                <a id="overlay-yt-link" href="#" target="_blank" rel="noopener noreferrer"
+                    class="w-full px-4 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-emeraldDark-950 font-semibold text-xs sm:text-sm transition-all flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20 mb-2.5">
+                    <i class="fa-solid fa-arrow-up-right-from-square"></i>
+                    <span>前往 YouTube 觀看（開新分頁）</span>
+                </a>
+                <a id="overlay-yt-raw-url" href="#" target="_blank" rel="noopener noreferrer"
+                    class="text-xs text-emerald-400 hover:text-emerald-300 underline underline-offset-2 break-all select-all">
+                </a>
+            </div>
         </div>
 
         <!-- 內嵌播放器容器 -->
@@ -402,6 +429,12 @@
         const btnClearInput = document.getElementById('btn-clear-input');
         const errorBanner = document.getElementById('error-banner');
         const errorMessage = document.getElementById('error-message');
+        const errorYtLink = document.getElementById('error-yt-link');
+        const errorYtLinkText = document.getElementById('error-yt-link-text');
+        const playbackErrorOverlay = document.getElementById('playback-error-overlay');
+        const overlayErrorDesc = document.getElementById('overlay-error-desc');
+        const overlayYtLink = document.getElementById('overlay-yt-link');
+        const overlayYtRawUrl = document.getElementById('overlay-yt-raw-url');
         const emptyState = document.getElementById('empty-state');
         const playerWrapper = document.getElementById('player-wrapper');
         const audioCard = document.getElementById('audio-card');
@@ -625,6 +658,34 @@
             return null;
         }
 
+        /**
+         * 取得目前媒體對應的 YouTube 原始觀看網址
+         */
+        function getCurrentYouTubeUrl() {
+            let vid = currentMediaId;
+            let lid = currentListId;
+
+            if (!vid && !lid && urlInput.value.trim()) {
+                const parsed = extractMediaTarget(urlInput.value);
+                if (parsed) {
+                    vid = parsed.videoId;
+                    lid = parsed.listId;
+                }
+            }
+
+            const ytBase = ['https://', 'www.', 'youtube', '.com'].join('');
+            if (vid && lid) {
+                return `${ytBase}/watch?v=${vid}&list=${lid}`;
+            }
+            if (vid) {
+                return `${ytBase}/watch?v=${vid}`;
+            }
+            if (lid) {
+                return `${ytBase}/playlist?list=${lid}`;
+            }
+            return null;
+        }
+
         function handleLoadMedia() {
             hideError();
             const target = extractMediaTarget(urlInput.value);
@@ -675,7 +736,6 @@
         async function copyShareUrl() {
             hideError();
 
-            // 若尚未載入但輸入框有內容，先嘗試解析
             let shareVideoId = currentMediaId;
             let shareListId = currentListId;
             if (!shareVideoId && !shareListId && urlInput.value.trim()) {
@@ -762,6 +822,7 @@
          */
         function createOrLoadPlayer(target) {
             const { videoId, listId } = target;
+            hideError();
             emptyState.classList.add('hidden');
             playerWrapper.classList.remove('hidden');
             controlsPanel.classList.remove('opacity-45', 'pointer-events-none');
@@ -873,6 +934,7 @@
         function onPlayerStateChange(event) {
             const state = event.data;
             if (state === YT.PlayerState.PLAYING) {
+                hideError();
                 updatePlayPauseUI(true);
                 updateMediaSessionPlaybackState('playing');
                 syncMediaMetadata();
@@ -917,27 +979,30 @@
             updatePlayPauseUI(false);
             updateMediaSessionPlaybackState('paused');
             stopProgressTimer();
+            btnUnmuteOverlay.classList.add('hidden');
 
-            let msg = `播放發生錯誤（代碼 ${event.data}）。`;
+            let msg = `無法嵌入播放（錯誤代碼 ${event.data}）。`;
             switch (event.data) {
                 case 2:
-                    msg = '無效的影片或播放清單參數，請檢查網址是否正確。';
+                    msg = '無效的影片或播放清單參數，請確認網址是否正確。';
                     break;
                 case 5:
-                    msg = 'HTML5 播放器發生錯誤，無法播放此內容。';
+                    msg = 'HTML5 播放器發生錯誤，無法於此嵌入播放此內容。';
                     break;
                 case 100:
-                    msg = '找不到此影片或播放清單（可能已被刪除或設為私人內容）。';
+                    msg = '找不到此影片或播放清單（可能已被刪除、設為私人內容或需登入觀看）。';
                     break;
                 case 101:
                 case 150:
-                    msg = '此影片擁有者已停用嵌入式播放，請更換其他影片。';
+                    msg = '此影片擁有者已停用嵌入式播放或限制外部播放。';
                     break;
                 case 153:
-                    msg = '播放器設定錯誤（153）：請確認透過 http://localhost 或網頁伺服器開啟此檔案，而非直接雙擊 file:// 開啟。';
+                    msg = '播放器設定受限（153）：若為本機 file:// 開啟或來源受限，請改用網頁伺服器或點擊下方連結前往 YouTube。';
                     break;
             }
-            showError(msg);
+
+            const ytUrl = getCurrentYouTubeUrl();
+            showError(msg, ytUrl);
         }
 
         function syncMediaMetadata() {
@@ -1175,7 +1240,7 @@
         }
 
         // ==========================================
-        // 7. 輸入框輔助與錯誤提示
+        // 7. 輸入框輔助與錯誤提示（含 YouTube 外連）
         // ==========================================
         urlInput.addEventListener('keydown', (e) => {
             if (e.key === 'Enter') {
@@ -1201,13 +1266,30 @@
             hideError();
         }
 
-        function showError(msg) {
+        function showError(msg, ytUrl = null) {
             errorMessage.textContent = msg;
             errorBanner.classList.remove('hidden');
+
+            if (ytUrl) {
+                errorYtLink.href = ytUrl;
+                errorYtLinkText.textContent = ytUrl;
+                errorYtLink.classList.remove('hidden');
+
+                overlayErrorDesc.textContent = msg;
+                overlayYtLink.href = ytUrl;
+                overlayYtRawUrl.href = ytUrl;
+                overlayYtRawUrl.textContent = ytUrl;
+                playbackErrorOverlay.classList.remove('hidden');
+            } else {
+                errorYtLink.classList.add('hidden');
+                playbackErrorOverlay.classList.add('hidden');
+            }
         }
 
         function hideError() {
             errorBanner.classList.add('hidden');
+            errorYtLink.classList.add('hidden');
+            playbackErrorOverlay.classList.add('hidden');
         }
     </script>
 </body>
