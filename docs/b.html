@@ -1,182 +1,967 @@
 <!DOCTYPE html>
-<html lang="en-US">
+<html lang="zh-Hant" class="dark">
 <head>
     <meta charset="UTF-8">
-    <meta http-equiv="X-UA-Compatible" content="IE=edge">
-    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-    <title>畫卷</title>
-    <link rel="icon" type="image/png" sizes="192x192" href="./favicon192.png">
-    <link rel="apple-touch-icon" href="./favicon192.png">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <!-- 確保跨域嵌入時傳送來源標頭 -->
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <title>VideoPlayer</title>
+    
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Google Fonts: Noto Sans TC 與 Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- 引入 Font Awesome 圖示庫 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'Noto Sans TC', 'sans-serif'],
+                    },
+                    colors: {
+                        emeraldDark: {
+                            950: '#060b08',
+                            900: '#0c1611',
+                            850: '#101e17',
+                            800: '#163024',
+                            700: '#1f4232',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
     <style>
-    /* 基礎重置與 iPhone 最佳化 */
-    * {
-        box-sizing: border-box;
-        -webkit-tap-highlight-color: transparent;
-    }
-    body {
-        font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-        font-size: 16px;
-        color: #f0f0f0;
-        background-color: #000000;
-        margin: 0;
-        padding: 0;
-        overscroll-behavior-y: none; 
-    }
-    a, a.visited {
-        color: inherit;
-        text-decoration: none;
-    }
-    
-    #secretArea {
-        width: 100%;
-        background: #000;
-        position: sticky;
-        top: 0;
-        z-index: 10;
-        box-shadow: 0 4px 10px rgba(0,0,0,0.5);
-    }
-    .controls-container {
-        padding: 15px;
-        padding-bottom: env(safe-area-inset-bottom);
-        max-width: 800px;
-        margin: 0 auto; /* 加入此行以水平置中 */
-    }
+        /* 全視窗無捲動軸設計 */
+        html, body {
+            width: 100vw;
+            height: 100dvh;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #060b08;
+            color: #ecfdf5;
+            -webkit-tap-highlight-color: transparent;
+        }
 
-    .control-group { 
-        margin-bottom: 15px; 
-        padding: 15px; 
-        background: #1c1c1e; 
-        border-radius: 12px; 
-    }
-    h4 { 
-        margin: 0 0 12px 0; 
-        color: #fff; 
-        font-size: 15px;
-        font-weight: 600;
-        letter-spacing: 0.5px;
-    }
+        /* 自訂 Range Slider (翠綠主題時間軸與音量條) */
+        input[type="range"].emerald-slider {
+            -webkit-appearance: none;
+            appearance: none;
+            background: transparent;
+            cursor: pointer;
+            height: 24px;
+        }
 
-    .btn-grid-5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
-    .btn-grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-    .btn-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-    .btn-grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+        input[type="range"].emerald-slider::-webkit-slider-runnable-track {
+            height: 5px;
+            border-radius: 999px;
+            background: rgba(16, 185, 129, 0.18);
+        }
 
-    button { 
-        padding: 6px 5px; 
-        font-size: 15px; 
-        font-weight: 500;
-        cursor: pointer; 
-        border: none;
-        border-radius: 8px;
-        background-color: #333336;
-        color: #fff;
-        transition: background-color 0.1s;
-        touch-action: manipulation;
-    }
-    button:active { background-color: #55555a; transform: scale(0.98); }
+        input[type="range"].emerald-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 15px;
+            width: 15px;
+            border-radius: 50%;
+            background: #10b981;
+            margin-top: -5px;
+            box-shadow: 0 0 10px rgba(16, 185, 129, 0.7);
+            transition: transform 0.15s ease, background-color 0.15s ease;
+        }
 
-    .B1 {
-        background-color: #070222;
-    }
+        input[type="range"].emerald-slider:hover::-webkit-slider-thumb,
+        input[type="range"].emerald-slider:active::-webkit-slider-thumb {
+            transform: scale(1.25);
+            background: #34d399;
+        }
 
-    /* 計時器專屬設計 */
-    .timer-container {
-        display: flex;
-        gap: 10px;
-        margin-bottom: 10px;
-    }
-    input[type="number"] {
-        flex: 1;
-        padding: 12px;
-        border-radius: 8px;
-        border: 1px solid #444;
-        background: #000;
-        color: #fff;
-        font-size: 16px;
-        outline: none;
-    }
-    input[type="number"]::placeholder { color: #888; }
-    .timer-btn { padding: 12px 20px; background-color: #0A84FF; color: white; white-space: nowrap; }
-    .timer-btn:active { background-color: #006ee6; }
-    #timerDisplay { text-align: center; color: #FF9F0A; font-weight: bold; font-size: 16px; margin-top: 5px; }
+        /* 自訂下拉選單樣式 */
+        select.emerald-select {
+            -webkit-appearance: none;
+            appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%2310b981'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 0.5rem center;
+            background-size: 0.9rem;
+        }
 
-    iframe {
-        border: none;
-        display: block;
-        margin: 1px auto;
-        width: 100%;
-        max-width: 177.78vh;
-        aspect-ratio: 16 / 9;
-        max-height: 80dvh; 
-        object-fit: contain;
-    }
-    #statusG{
-        display: none;
-    }
+        /* 音訊等化器波紋動畫 */
+        @keyframes eqWave {
+            0%, 100% { height: 6px; }
+            50% { height: 28px; }
+        }
+
+        .eq-bar {
+            width: 4px;
+            height: 6px;
+            background: linear-gradient(to top, #059669, #34d399);
+            border-radius: 999px;
+            transition: height 0.2s ease;
+        }
+
+        .eq-playing .eq-bar:nth-child(1) { animation: eqWave 0.75s ease-in-out infinite 0.0s; }
+        .eq-playing .eq-bar:nth-child(2) { animation: eqWave 0.55s ease-in-out infinite 0.2s; }
+        .eq-playing .eq-bar:nth-child(3) { animation: eqWave 0.85s ease-in-out infinite 0.35s; }
+        .eq-playing .eq-bar:nth-child(4) { animation: eqWave 0.65s ease-in-out infinite 0.1s; }
+        .eq-playing .eq-bar:nth-child(5) { animation: eqWave 0.80s ease-in-out infinite 0.25s; }
+
+        /* 專輯封面緩慢旋轉動畫 */
+        @keyframes spinSlow {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        .animate-spin-slow {
+            animation: spinSlow 24s linear infinite;
+        }
+        .paused-animation {
+            animation-play-state: paused;
+        }
+
+        /* 純音訊模式：將 iframe 縮為 1x1px 並移出畫面，保持背景音訊不中斷 */
+        .audio-only-iframe-wrapper {
+            width: 1px !important;
+            height: 1px !important;
+            opacity: 0.01 !important;
+            position: fixed !important;
+            pointer-events: none !important;
+            overflow: hidden !important;
+            top: -10px;
+            left: -10px;
+            z-index: -10;
+        }
+
+        /* 影片模式：全版面填滿中央主舞台 */
+        .video-mode-iframe-wrapper {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            background-color: #000;
+        }
+
+        .video-mode-iframe-wrapper iframe {
+            width: 100%;
+            height: 100%;
+            border: 0;
+            display: block;
+        }
     </style>
-
 </head>
-<body>
-    <div id="appInfo" style="background-color: black; color: black; display: none;">
-        <h1 id="youtube-的另外一面">Youtube影片</h1>
-        <ul>
-        <li>看影片，的另一個方式，讓你可以很順暢的看影片。</li>
-        <li>放慢，變快，都很方便操作。</li>
-        <li>快進，快退，時間容易掌握。</li>
-        <li>定時，時間到會自己停下來。</li>
-        <li>背景播放，關掉手機，還可以繼續播放音樂。</li>
-        </ul>
-        <h3 id="太方便了！">太方便了！</h3>     
-    </div>
-<div id="secretArea"><div id="allT">.</div></div>
+<body class="flex flex-col w-screen h-[100dvh] overflow-hidden bg-emeraldDark-950 text-emerald-50 font-sans select-none">
 
-<div class="controls-container">
-    
-    <div class="control-group">
-        <div class="btn-grid-5">
-            <button class="B1" id="playBtn" onclick="playVideo(this)">播/停</button>
-            <button class="B1" onclick="setSpeed(0.8)">.8x</button>
-            <button class="B1" onclick="setSpeed(0.75)">.75x</button>
-            <button class="B1" onclick="setSpeed(0.66)">.66x</button>
-            <button class="B1" onclick="setSpeed(0.5)">.5x</button>
-            <button onclick="seekVideo(-120)">-2m</button>
-            <button onclick="seekVideo(-30)">-30S</button>
-            <button onclick="seekVideo(30)">30S+</button>
-            <button onclick="seekVideo(120)">2m+</button>
-            <button onclick="seekVideo(300)">5m+</button>
-            <button class="B1" onclick="setSpeed(1)">1x</button>
-            <button class="B1" onclick="setSpeed(1.5)">1.5x</button>
-            <button class="B1" onclick="setSpeed(2)">2x</button>
-            <button class="B1" onclick="setSpeed(0.9)">0.9x</button>
-            <button class="B1" onclick="setSpeed(0.33)">.33x</button>
+    <!-- 1. 精簡頂部工具列 -->
+    <header class="shrink-0 z-20 bg-emeraldDark-900/95 backdrop-blur-md border-b border-emeraldDark-800 px-3 py-2 sm:px-4 sm:py-2.5 flex items-center gap-2">
+        <!-- 媒體圖示 -->
+        <div class="w-8 h-8 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0">
+            <i class="fa-solid fa-circle-play text-base"></i>
+        </div>
+
+        <!-- 網址輸入框 -->
+        <div class="relative flex-1 min-w-0">
+            <input type="text" id="media-url-input" 
+                placeholder="貼上影片網址或 11 碼 ID..."
+                class="w-full h-9 pl-3 pr-8 bg-emeraldDark-950 border border-emeraldDark-800 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500/40 rounded-xl text-xs sm:text-sm text-emerald-50 placeholder-emerald-700/80 outline-none transition-all">
+            <button id="btn-clear-input" onclick="clearInput()" title="清除"
+                class="hidden absolute inset-y-0 right-0 pr-2.5 flex items-center text-emerald-600 hover:text-emerald-300">
+                <i class="fa-solid fa-circle-xmark text-xs"></i>
+            </button>
+        </div>
+
+        <!-- 播放按鈕 -->
+        <button id="btn-load-media" onclick="handleLoadMedia()"
+            class="h-9 px-3.5 bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-emeraldDark-950 font-semibold text-xs sm:text-sm rounded-xl transition-all flex items-center gap-1.5 shrink-0 shadow-sm shadow-emerald-500/20">
+            <i class="fa-solid fa-play text-[11px]"></i>
+            <span>播放</span>
+        </button>
+
+        <!-- 影片 / 純聲音 切換開關 -->
+        <div class="inline-flex p-0.5 bg-emeraldDark-950 border border-emeraldDark-800 rounded-xl shrink-0" role="tablist">
+            <button id="btn-mode-video" onclick="switchMode('video')" role="tab" aria-selected="true"
+                class="h-8 px-2.5 sm:px-3 rounded-lg text-xs font-semibold transition-all bg-emerald-600 text-emeraldDark-950 flex items-center gap-1.5">
+                <i class="fa-solid fa-film text-[11px]"></i>
+                <span>影片</span>
+            </button>
+            <button id="btn-mode-audio" onclick="switchMode('audio')" role="tab" aria-selected="false"
+                class="h-8 px-2.5 sm:px-3 rounded-lg text-xs font-medium transition-all text-emerald-400/70 hover:text-emerald-200 flex items-center gap-1.5">
+                <i class="fa-solid fa-headphones text-[11px]"></i>
+                <span>純聲音</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- 提示橫幅區 -->
+    <div id="banners-container" class="shrink-0 z-20 flex flex-col">
+        <!-- 本機 file:// 協定自動提醒 -->
+        <div id="file-protocol-banner" class="hidden bg-amber-950/90 border-b border-amber-500/30 px-3 py-2 text-xs text-amber-200 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+                <i class="fa-solid fa-circle-info text-amber-400 shrink-0"></i>
+                <span class="truncate">偵測到以本機檔案 (<code class="text-amber-300">file://</code>) 開啟，嵌入播放器可能會受限。建議透過伺服器開啟（例如執行 <code class="bg-black/40 px-1.5 py-0.5 rounded text-amber-300">python3 -m http.server 8000</code> 後開啟 <code class="text-amber-300">localhost:8000</code>）。</span>
+            </div>
+            <button onclick="document.getElementById('file-protocol-banner').classList.add('hidden')" class="text-amber-400 hover:text-amber-200 p-1 shrink-0">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
+        <!-- 播放錯誤提示 -->
+        <div id="error-banner" class="hidden bg-red-950/90 border-b border-red-500/30 px-3 py-2 text-xs text-red-200 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+                <i class="fa-solid fa-triangle-exclamation text-red-400 shrink-0"></i>
+                <span id="error-message" class="truncate">發生錯誤，請檢查網址是否正確。</span>
+            </div>
+            <button onclick="hideError()" class="text-red-400 hover:text-red-200 p-1 shrink-0">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
         </div>
     </div>
 
-    <div class="control-group" id="statusG">
-        <div class="info" id="statusText"></div>
-        <div class="info" id="moreText"></div>
-    </div>
+    <!-- 2. 最大化中央主舞台 -->
+    <main class="relative flex-1 w-full min-h-0 flex items-center justify-center bg-emeraldDark-950 overflow-hidden">
+        
+        <!-- 自動播放被瀏覽器靜音時的浮動一鍵開啟聲音按鈕 -->
+        <button id="btn-unmute-overlay" onclick="unmuteFromOverlay()"
+            class="hidden absolute top-4 right-4 z-30 px-4 py-2 rounded-full bg-emerald-500 hover:bg-emerald-400 text-emeraldDark-950 font-bold text-xs sm:text-sm shadow-lg shadow-emerald-500/30 flex items-center gap-2 transition-all active:scale-95 animate-bounce">
+            <i class="fa-solid fa-volume-xmark"></i>
+            <span>點擊開啟聲音</span>
+        </button>
 
-    <div class="control-group">
-        <div class="timer-container">
-            <input type="number" id="minutes" placeholder="輸入倒數分鐘數" min="0" step="0.1">
-            <button class="timer-btn" onclick="startTimer()">開始倒數</button>
+        <!-- 尚未載入媒體的極簡引導畫面 -->
+        <div id="empty-state" class="flex flex-col items-center justify-center p-6 text-center max-w-md">
+            <div class="w-16 h-16 rounded-full bg-emeraldDark-900 border border-emeraldDark-800 flex items-center justify-center mb-4 text-emerald-500 shadow-inner">
+                <i class="fa-solid fa-wave-square text-2xl"></i>
+            </div>
+            <p class="text-sm sm:text-base font-medium text-emerald-100 mb-1.5">貼上影片連結立即播放</p>
+            <p class="text-xs text-emerald-500/80 mb-5">支援在網址後方加上 <code class="text-emerald-400">?影片網址</code> 自動載入播放</p>
+            <button onclick="loadSampleMedia()" class="px-4 py-2 rounded-xl bg-emeraldDark-900 hover:bg-emeraldDark-800 text-emerald-300 border border-emeraldDark-700 text-xs font-medium transition-colors flex items-center gap-2">
+                <i class="fa-solid fa-wand-magic-sparkles text-emerald-400"></i>
+                <span>載入範例音訊測試</span>
+            </button>
         </div>
-        <div id="timerDisplay"></div>
-    </div>
 
-    <div class="control-group">
-        <div class="btn-grid-2">
-            <div id="uID" style="text-align:center; padding: 10px; background: transparent;"></div> 
-            <button id="closeWindowBnt" onclick="window.close()" style="width: 100%; background-color: #FF453A;">關閉</button>
+        <!-- 內嵌播放器容器 -->
+        <div id="player-wrapper" class="hidden video-mode-iframe-wrapper">
+            <div id="embed-player-container" class="w-full h-full"></div>
         </div>
-    </div>
 
+        <!-- 純聲音模式極簡黑膠視覺卡片 -->
+        <div id="audio-card" class="hidden w-full h-full flex flex-col items-center justify-center p-6 relative overflow-hidden">
+            <!-- 背景微光暈 -->
+            <div id="audio-bg-blur" class="absolute inset-0 opacity-15 bg-cover bg-center blur-3xl scale-125 pointer-events-none"></div>
+            <div class="absolute inset-0 bg-radial from-emerald-900/10 via-emeraldDark-950/80 to-emeraldDark-950 pointer-events-none"></div>
 
+            <!-- 圓形黑膠封面 -->
+            <div class="relative z-10 w-40 h-40 sm:w-52 sm:h-52 md:w-60 md:h-60 rounded-full p-2 bg-gradient-to-tr from-emerald-900/60 via-emeraldDark-800 to-emerald-500/30 border border-emerald-500/30 shadow-2xl shadow-emerald-950 mb-6 flex items-center justify-center">
+                <div id="vinyl-disc" class="w-full h-full rounded-full overflow-hidden relative animate-spin-slow paused-animation">
+                    <img id="audio-thumbnail" src="" alt="音訊封面"
+                         onerror="this.src='https://placehold.co/480x480/0c1611/10b981?text=Audio'"
+                         class="w-full h-full object-cover">
+                    <!-- 黑膠中心孔 -->
+                    <div class="absolute inset-0 m-auto w-8 h-8 rounded-full bg-emeraldDark-950 border-2 border-emerald-500/50 shadow-inner"></div>
+                </div>
+            </div>
 
+            <!-- 標題與等化器波紋 -->
+            <div class="relative z-10 flex flex-col items-center text-center max-w-lg px-4">
+                <h2 id="audio-title" class="text-base sm:text-lg md:text-xl font-bold text-emerald-50 line-clamp-2 mb-1.5">
+                    正在讀取媒體資訊...
+                </h2>
+                <p id="audio-author" class="text-xs text-emerald-400/70 mb-4 truncate max-w-full">
+                    純聲音串流模式
+                </p>
 
-</div>
-<script src="b.js"></script>
-<script defer src="https://www.youtube.com/iframe_api"></script>
+                <!-- 翠綠動態音訊等化器 -->
+                <div class="inline-flex items-center gap-3 px-4 py-2 rounded-full bg-emeraldDark-900/90 border border-emeraldDark-800">
+                    <div id="equalizer-bars" class="flex items-end gap-1 h-6">
+                        <div class="eq-bar"></div>
+                        <div class="eq-bar"></div>
+                        <div class="eq-bar"></div>
+                        <div class="eq-bar"></div>
+                        <div class="eq-bar"></div>
+                    </div>
+                    <span id="eq-label" class="text-xs font-medium text-emerald-300/90">準備就緒</span>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- 3. 精簡底部控制列 -->
+    <footer id="controls-panel" class="shrink-0 z-20 bg-emeraldDark-900/95 backdrop-blur-md border-t border-emeraldDark-800 px-3 py-2 sm:px-5 sm:py-3 opacity-45 pointer-events-none transition-opacity duration-200">
+        <div class="max-w-6xl mx-auto flex flex-col sm:flex-row items-center gap-2 sm:gap-4">
+            
+            <!-- 進度條與時間顯示 (手機版在上方獨立一列方便單手拖曳，桌面版置中彈性延伸) -->
+            <div class="w-full sm:flex-1 flex items-center gap-2.5 order-1 sm:order-2">
+                <span id="current-time" class="text-[11px] sm:text-xs font-mono text-emerald-400/80 w-10 sm:w-12 text-right shrink-0">00:00</span>
+                <input type="range" id="seek-slider" min="0" max="100" value="0" step="0.1"
+                    class="emerald-slider flex-1 min-w-0">
+                <span id="total-duration" class="text-[11px] sm:text-xs font-mono text-emerald-400/80 w-10 sm:w-12 shrink-0">00:00</span>
+            </div>
+
+            <!-- 按鈕控制群組 -->
+            <div class="w-full sm:w-auto flex items-center justify-between sm:justify-start gap-2 sm:gap-3 order-2 sm:order-1">
+                
+                <!-- 播放 / 暫停 與 快轉 -->
+                <div class="flex items-center gap-1.5">
+                    <button onclick="skipTime(-10)" title="倒退 10 秒"
+                        class="w-9 h-9 rounded-xl bg-emeraldDark-950 hover:bg-emeraldDark-800 border border-emeraldDark-800 text-emerald-300 flex items-center justify-center transition-all active:scale-95">
+                        <i class="fa-solid fa-rotate-left text-xs"></i>
+                    </button>
+
+                    <button id="btn-play-pause" onclick="togglePlayPause()" title="播放 / 暫停"
+                        class="w-10 h-10 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-emeraldDark-950 shadow-md shadow-emerald-500/20 flex items-center justify-center transition-all active:scale-95">
+                        <i id="icon-play-pause" class="fa-solid fa-play text-sm ml-0.5"></i>
+                    </button>
+
+                    <button onclick="skipTime(10)" title="前進 10 秒"
+                        class="w-9 h-9 rounded-xl bg-emeraldDark-950 hover:bg-emeraldDark-800 border border-emeraldDark-800 text-emerald-300 flex items-center justify-center transition-all active:scale-95">
+                        <i class="fa-solid fa-rotate-right text-xs"></i>
+                    </button>
+                </div>
+
+                <!-- 速度下拉選單 + 音量控制 -->
+                <div class="flex items-center gap-2 sm:gap-3 sm:order-3">
+                    <!-- 播放速度下拉選單 -->
+                    <div class="relative">
+                        <select id="speed-select" onchange="changePlaybackSpeed(this.value)" title="播放速度"
+                            class="emerald-select h-9 pl-2.5 pr-7 bg-emeraldDark-950 hover:bg-emeraldDark-850 border border-emeraldDark-800 focus:border-emerald-500 rounded-xl text-xs font-medium text-emerald-200 outline-none cursor-pointer transition-colors">
+                            <option value="0.5">0.5x</option>
+                            <option value="0.7">0.7x</option>
+                            <option value="0.9">0.9x</option>
+                            <option value="1" selected>1.0x (預設)</option>
+                            <option value="1.1">1.1x</option>
+                            <option value="1.3">1.3x</option>
+                            <option value="1.5">1.5x</option>
+                        </select>
+                    </div>
+
+                    <!-- 靜音與音量滑桿 -->
+                    <div class="flex items-center gap-1.5 bg-emeraldDark-950 border border-emeraldDark-800 rounded-xl px-2.5 h-9">
+                        <button id="btn-mute" onclick="toggleMute()" title="靜音 / 取消靜音"
+                            class="w-6 h-6 flex items-center justify-center text-emerald-400 hover:text-emerald-300 transition-colors">
+                            <i id="icon-volume" class="fa-solid fa-volume-high text-xs"></i>
+                        </button>
+                        <input type="range" id="volume-slider" min="0" max="100" value="100"
+                            class="emerald-slider w-16 sm:w-24">
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </footer>
+
+    <!-- 載入外部嵌入式播放器 API -->
+    <script src="https://www.youtube.com/iframe_api"></script>
+
+    <script>
+        // ==========================================
+        // 全域狀態與 DOM 快取
+        // ==========================================
+        let mediaPlayer = null;
+        let isApiReady = false;
+        let pendingMediaId = null;
+        let currentMediaId = null;
+        let currentMode = 'video';
+        let isSeeking = false;
+        let progressInterval = null;
+        let currentSpeed = 1.0;
+
+        const urlInput = document.getElementById('media-url-input');
+        const btnClearInput = document.getElementById('btn-clear-input');
+        const errorBanner = document.getElementById('error-banner');
+        const errorMessage = document.getElementById('error-message');
+        const emptyState = document.getElementById('empty-state');
+        const playerWrapper = document.getElementById('player-wrapper');
+        const audioCard = document.getElementById('audio-card');
+        const controlsPanel = document.getElementById('controls-panel');
+        const btnUnmuteOverlay = document.getElementById('btn-unmute-overlay');
+
+        const iconPlayPause = document.getElementById('icon-play-pause');
+        const seekSlider = document.getElementById('seek-slider');
+        const currentTimeEl = document.getElementById('current-time');
+        const totalDurationEl = document.getElementById('total-duration');
+        const volumeSlider = document.getElementById('volume-slider');
+        const iconVolume = document.getElementById('icon-volume');
+
+        const equalizerBars = document.getElementById('equalizer-bars');
+        const eqLabel = document.getElementById('eq-label');
+        const vinylDisc = document.getElementById('vinyl-disc');
+
+        // ==========================================
+        // 1. 初始化環境檢查、網址參數解析與 Media Session
+        // ==========================================
+        window.addEventListener('DOMContentLoaded', () => {
+            if (window.location.protocol === 'file:') {
+                document.getElementById('file-protocol-banner').classList.remove('hidden');
+            }
+
+            initMediaSessionHandlers();
+
+            const autoUrl = parseQueryMediaUrl();
+            if (autoUrl) {
+                urlInput.value = autoUrl;
+                toggleClearButton();
+                const vid = extractMediaId(autoUrl);
+                if (vid) {
+                    currentMediaId = vid;
+                    if (isApiReady) {
+                        createOrLoadPlayer(vid);
+                    } else {
+                        pendingMediaId = vid;
+                    }
+                } else {
+                    showError('網址參數中的影片連結格式無效，請重新確認。');
+                }
+            }
+        });
+
+        /**
+         * 解析 window.location.search 支援多種格式
+         */
+        function parseQueryMediaUrl() {
+            const rawSearch = window.location.search;
+            if (!rawSearch || rawSearch.length <= 1) return null;
+
+            let queryContent = rawSearch.substring(1).trim();
+
+            try {
+                if (queryContent.startsWith('http%3A') || queryContent.startsWith('https%3A')) {
+                    queryContent = decodeURIComponent(queryContent);
+                }
+            } catch (e) {}
+
+            if (/^https?:\/\//i.test(queryContent)) {
+                return queryContent;
+            }
+
+            if (/^url=/i.test(queryContent)) {
+                let extracted = queryContent.substring(4);
+                try {
+                    extracted = decodeURIComponent(extracted);
+                } catch (e) {}
+                return extracted;
+            }
+
+            const params = new URLSearchParams(rawSearch);
+            if (params.has('v')) {
+                return params.get('v');
+            }
+
+            return queryContent;
+        }
+
+        // ==========================================
+        // 2. Media Session API 背景與鎖定畫面控制整合
+        // ==========================================
+        function initMediaSessionHandlers() {
+            if (!('mediaSession' in navigator)) return;
+
+            const actionHandlers = [
+                ['play', () => {
+                    if (mediaPlayer && typeof mediaPlayer.playVideo === 'function') {
+                        mediaPlayer.playVideo();
+                    }
+                }],
+                ['pause', () => {
+                    if (mediaPlayer && typeof mediaPlayer.pauseVideo === 'function') {
+                        mediaPlayer.pauseVideo();
+                    }
+                }],
+                ['seekbackward', (details) => {
+                    const offset = (details && details.seekOffset) || 10;
+                    skipTime(-offset);
+                }],
+                ['seekforward', (details) => {
+                    const offset = (details && details.seekOffset) || 10;
+                    skipTime(offset);
+                }],
+                ['seekto', (details) => {
+                    if (!mediaPlayer || typeof mediaPlayer.seekTo !== 'function') return;
+                    if (details && typeof details.seekTime === 'number') {
+                        mediaPlayer.seekTo(details.seekTime, true);
+                        updateProgressUI(details.seekTime);
+                    }
+                }]
+            ];
+
+            for (const [action, handler] of actionHandlers) {
+                try {
+                    navigator.mediaSession.setActionHandler(action, handler);
+                } catch (e) {
+                    // 忽略部分瀏覽器不支援的特定操作類型
+                }
+            }
+        }
+
+        function updateMediaSessionMetadata(mediaId, title) {
+            if (!('mediaSession' in navigator) || !mediaId) return;
+            const thumbUrl = `https://i.ytimg.com/vi/${mediaId}/hqdefault.jpg`;
+            try {
+                navigator.mediaSession.metadata = new MediaMetadata({
+                    title: title || '媒體播放中',
+                    artist: '極簡影音播放器',
+                    artwork: [
+                        { src: thumbUrl, sizes: '480x360', type: 'image/jpeg' }
+                    ]
+                });
+            } catch (e) {}
+        }
+
+        function updateMediaSessionPlaybackState(state) {
+            if (!('mediaSession' in navigator)) return;
+            try {
+                navigator.mediaSession.playbackState = state;
+            } catch (e) {}
+        }
+
+        function syncMediaSessionPositionState(current, duration) {
+            if (!('mediaSession' in navigator) || typeof navigator.mediaSession.setPositionState !== 'function') return;
+            if (!duration || duration <= 0 || isNaN(duration) || isNaN(current)) return;
+
+            try {
+                navigator.mediaSession.setPositionState({
+                    duration: duration,
+                    playbackRate: currentSpeed,
+                    position: Math.max(0, Math.min(duration, current))
+                });
+            } catch (e) {}
+        }
+
+        // ==========================================
+        // 3. 嵌入式播放器 API 初始化與載入
+        // ==========================================
+        window.onYouTubeIframeAPIReady = function() {
+            isApiReady = true;
+            if (pendingMediaId) {
+                createOrLoadPlayer(pendingMediaId);
+                pendingMediaId = null;
+            }
+        };
+
+        /**
+         * 提取 11 碼影片 ID
+         */
+        function extractMediaId(input) {
+            if (!input) return null;
+            const trimmed = input.trim();
+
+            if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) {
+                return trimmed;
+            }
+
+            const urlRegex = /(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?|shorts)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/i;
+            const match = trimmed.match(urlRegex);
+            return match ? match[1] : null;
+        }
+
+        function handleLoadMedia() {
+            hideError();
+            const mediaId = extractMediaId(urlInput.value);
+
+            if (!mediaId) {
+                showError('無法辨識的影片網址或 11 碼 ID，請重新輸入。');
+                return;
+            }
+
+            currentMediaId = mediaId;
+
+            if (!isApiReady) {
+                pendingMediaId = mediaId;
+                return;
+            }
+
+            createOrLoadPlayer(mediaId);
+        }
+
+        function loadSampleMedia() {
+            urlInput.value = 'XWmb1BYNOLg';
+            toggleClearButton();
+            handleLoadMedia();
+        }
+
+        /**
+         * 手動建立具備 referrerpolicy 的 iframe 並掛載播放器實例
+         */
+        function createOrLoadPlayer(mediaId) {
+            emptyState.classList.add('hidden');
+            playerWrapper.classList.remove('hidden');
+            controlsPanel.classList.remove('opacity-45', 'pointer-events-none');
+
+            applyModeVisuals();
+            updateAudioCardMetadata(mediaId, '載入中...', '正在讀取媒體資訊');
+            updateMediaSessionMetadata(mediaId, '載入中...');
+
+            if (mediaPlayer && typeof mediaPlayer.loadVideoById === 'function') {
+                mediaPlayer.loadVideoById(mediaId);
+                return;
+            }
+
+            const container = document.getElementById('embed-player-container');
+            container.innerHTML = '';
+
+            const iframe = document.createElement('iframe');
+            iframe.id = 'embed-player-frame';
+            iframe.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+            iframe.setAttribute('allow', 'autoplay; encrypted-media; picture-in-picture; fullscreen');
+            iframe.setAttribute('allowfullscreen', 'true');
+            iframe.className = 'w-full h-full border-0';
+
+            const params = new URLSearchParams({
+                enablejsapi: '1',
+                autoplay: '1',
+                controls: '1',
+                rel: '0',
+                modestbranding: '1',
+                playsinline: '1'
+            });
+
+            if (window.location.protocol === 'http:' || window.location.protocol === 'https:') {
+                params.set('origin', window.location.origin);
+            }
+
+            const embedHost = ['https://', 'www.', 'youtube', '.com/embed/'].join('');
+            iframe.src = `${embedHost}${mediaId}?${params.toString()}`;
+            container.appendChild(iframe);
+
+            mediaPlayer = new YT.Player('embed-player-frame', {
+                events: {
+                    onReady: onPlayerReady,
+                    onStateChange: onPlayerStateChange,
+                    onError: onPlayerError
+                }
+            });
+        }
+
+        // ==========================================
+        // 4. 播放器狀態回呼與自動播放降級處理
+        // ==========================================
+        function onPlayerReady(event) {
+            const targetVol = parseInt(volumeSlider.value, 10);
+            event.target.setVolume(targetVol);
+            event.target.setPlaybackRate(currentSpeed);
+            event.target.playVideo();
+
+            syncMediaMetadata();
+            startProgressTimer();
+
+            setTimeout(() => {
+                if (mediaPlayer && typeof mediaPlayer.getPlayerState === 'function') {
+                    const state = mediaPlayer.getPlayerState();
+                    if (state !== YT.PlayerState.PLAYING && state !== YT.PlayerState.BUFFERING) {
+                        mediaPlayer.mute();
+                        mediaPlayer.playVideo();
+                        updateVolumeUI(0, true);
+                        btnUnmuteOverlay.classList.remove('hidden');
+                    }
+                }
+            }, 700);
+        }
+
+        function unmuteFromOverlay() {
+            if (!mediaPlayer) return;
+            mediaPlayer.unMute();
+            const vol = parseInt(volumeSlider.value, 10) || 100;
+            volumeSlider.value = vol;
+            mediaPlayer.setVolume(vol);
+            updateVolumeUI(vol, false);
+            btnUnmuteOverlay.classList.add('hidden');
+        }
+
+        function onPlayerStateChange(event) {
+            const state = event.data;
+            if (state === YT.PlayerState.PLAYING) {
+                updatePlayPauseUI(true);
+                updateMediaSessionPlaybackState('playing');
+                syncMediaMetadata();
+                startProgressTimer();
+                if (mediaPlayer && typeof mediaPlayer.isMuted === 'function' && !mediaPlayer.isMuted()) {
+                    btnUnmuteOverlay.classList.add('hidden');
+                }
+            } else if (state === YT.PlayerState.PAUSED || state === YT.PlayerState.ENDED) {
+                updatePlayPauseUI(false);
+                updateMediaSessionPlaybackState('paused');
+                stopProgressTimer();
+                updateProgressUI();
+            } else if (state === YT.PlayerState.BUFFERING) {
+                eqLabel.textContent = '緩衝載入中...';
+            }
+        }
+
+        function onPlayerError(event) {
+            updatePlayPauseUI(false);
+            updateMediaSessionPlaybackState('paused');
+            stopProgressTimer();
+
+            let msg = `播放發生錯誤（代碼 ${event.data}）。`;
+            switch (event.data) {
+                case 2:
+                    msg = '無效的影片參數，請檢查網址是否正確。';
+                    break;
+                case 5:
+                    msg = 'HTML5 播放器發生錯誤，無法播放此內容。';
+                    break;
+                case 100:
+                    msg = '找不到此影片（可能已被刪除或設為私人內容）。';
+                    break;
+                case 101:
+                case 150:
+                    msg = '此影片擁有者已停用嵌入式播放，請更換其他影片。';
+                    break;
+                case 153:
+                    msg = '播放器設定錯誤（153）：請確認透過 http://localhost 或網頁伺服器開啟此檔案，而非直接雙擊 file:// 開啟。';
+                    break;
+            }
+            showError(msg);
+        }
+
+        function syncMediaMetadata() {
+            if (!mediaPlayer || typeof mediaPlayer.getVideoData !== 'function') return;
+            const data = mediaPlayer.getVideoData();
+            if (data && data.title) {
+                updateAudioCardMetadata(
+                    currentMediaId,
+                    data.title,
+                    data.author ? data.author : '純聲音串流模式'
+                );
+                updateMediaSessionMetadata(currentMediaId, data.title);
+            }
+        }
+
+        function updateAudioCardMetadata(mediaId, title, author) {
+            const thumbUrl = `https://i.ytimg.com/vi/${mediaId}/hqdefault.jpg`;
+            document.getElementById('audio-thumbnail').src = thumbUrl;
+            document.getElementById('audio-bg-blur').style.backgroundImage = `url('${thumbUrl}')`;
+            document.getElementById('audio-title').textContent = title;
+            document.getElementById('audio-author').textContent = author;
+        }
+
+        // ==========================================
+        // 5. 模式切換 (影片 vs 純聲音)
+        // ==========================================
+        function switchMode(mode) {
+            currentMode = mode;
+            const btnVideo = document.getElementById('btn-mode-video');
+            const btnAudio = document.getElementById('btn-mode-audio');
+
+            if (mode === 'video') {
+                btnVideo.className = 'h-8 px-2.5 sm:px-3 rounded-lg text-xs font-semibold transition-all bg-emerald-600 text-emeraldDark-950 flex items-center gap-1.5';
+                btnVideo.setAttribute('aria-selected', 'true');
+                btnAudio.className = 'h-8 px-2.5 sm:px-3 rounded-lg text-xs font-medium transition-all text-emerald-400/70 hover:text-emerald-200 flex items-center gap-1.5';
+                btnAudio.setAttribute('aria-selected', 'false');
+            } else {
+                btnAudio.className = 'h-8 px-2.5 sm:px-3 rounded-lg text-xs font-semibold transition-all bg-emerald-600 text-emeraldDark-950 flex items-center gap-1.5';
+                btnAudio.setAttribute('aria-selected', 'true');
+                btnVideo.className = 'h-8 px-2.5 sm:px-3 rounded-lg text-xs font-medium transition-all text-emerald-400/70 hover:text-emerald-200 flex items-center gap-1.5';
+                btnVideo.setAttribute('aria-selected', 'false');
+            }
+
+            if (currentMediaId) {
+                applyModeVisuals();
+            }
+        }
+
+        function applyModeVisuals() {
+            if (currentMode === 'video') {
+                playerWrapper.classList.remove('audio-only-iframe-wrapper');
+                playerWrapper.classList.add('video-mode-iframe-wrapper');
+                audioCard.classList.add('hidden');
+            } else {
+                playerWrapper.classList.remove('video-mode-iframe-wrapper');
+                playerWrapper.classList.add('audio-only-iframe-wrapper');
+                audioCard.classList.remove('hidden');
+                syncMediaMetadata();
+            }
+        }
+
+        // ==========================================
+        // 6. 播放控制 (播放/暫停、時間軸、速度選單、音量)
+        // ==========================================
+        function togglePlayPause() {
+            if (!mediaPlayer || typeof mediaPlayer.getPlayerState !== 'function') return;
+            const state = mediaPlayer.getPlayerState();
+            if (state === YT.PlayerState.PLAYING) {
+                mediaPlayer.pauseVideo();
+            } else {
+                mediaPlayer.playVideo();
+            }
+        }
+
+        function updatePlayPauseUI(isPlaying) {
+            if (isPlaying) {
+                iconPlayPause.className = 'fa-solid fa-pause text-sm';
+                equalizerBars.classList.add('eq-playing');
+                vinylDisc.classList.remove('paused-animation');
+                eqLabel.textContent = '音訊播放中';
+            } else {
+                iconPlayPause.className = 'fa-solid fa-play text-sm ml-0.5';
+                equalizerBars.classList.remove('eq-playing');
+                vinylDisc.classList.add('paused-animation');
+                eqLabel.textContent = '已暫停';
+            }
+        }
+
+        function skipTime(seconds) {
+            if (!mediaPlayer || typeof mediaPlayer.getCurrentTime !== 'function') return;
+            const current = mediaPlayer.getCurrentTime() || 0;
+            const duration = mediaPlayer.getDuration() || 0;
+            const target = Math.max(0, Math.min(duration, current + seconds));
+            mediaPlayer.seekTo(target, true);
+            updateProgressUI(target, duration);
+        }
+
+        seekSlider.addEventListener('mousedown', () => { isSeeking = true; });
+        seekSlider.addEventListener('touchstart', () => { isSeeking = true; }, { passive: true });
+        
+        seekSlider.addEventListener('input', (e) => {
+            if (!mediaPlayer || typeof mediaPlayer.getDuration !== 'function') return;
+            const duration = mediaPlayer.getDuration() || 0;
+            const seekToTime = (parseFloat(e.target.value) / 100) * duration;
+            currentTimeEl.textContent = formatTime(seekToTime);
+        });
+
+        seekSlider.addEventListener('change', (e) => {
+            isSeeking = false;
+            if (!mediaPlayer || typeof mediaPlayer.getDuration !== 'function') return;
+            const duration = mediaPlayer.getDuration() || 0;
+            const seekToTime = (parseFloat(e.target.value) / 100) * duration;
+            mediaPlayer.seekTo(seekToTime, true);
+            updateProgressUI(seekToTime, duration);
+        });
+
+        function startProgressTimer() {
+            stopProgressTimer();
+            progressInterval = setInterval(() => {
+                if (!isSeeking) {
+                    updateProgressUI();
+                }
+            }, 500);
+        }
+
+        function stopProgressTimer() {
+            if (progressInterval) {
+                clearInterval(progressInterval);
+                progressInterval = null;
+            }
+        }
+
+        function updateProgressUI(customCurrent = null, customDuration = null) {
+            if (!mediaPlayer || typeof mediaPlayer.getCurrentTime !== 'function') return;
+            const current = customCurrent !== null ? customCurrent : (mediaPlayer.getCurrentTime() || 0);
+            const duration = customDuration !== null ? customDuration : (mediaPlayer.getDuration() || 0);
+
+            currentTimeEl.textContent = formatTime(current);
+            totalDurationEl.textContent = formatTime(duration);
+
+            if (duration > 0) {
+                const percent = (current / duration) * 100;
+                seekSlider.value = percent;
+                seekSlider.style.background = `linear-gradient(to right, #10b981 ${percent}%, rgba(16, 185, 129, 0.18) ${percent}%)`;
+                seekSlider.style.borderRadius = '999px';
+                seekSlider.style.height = '5px';
+
+                syncMediaSessionPositionState(current, duration);
+            }
+        }
+
+        function formatTime(totalSeconds) {
+            if (!totalSeconds || isNaN(totalSeconds)) return '00:00';
+            const hrs = Math.floor(totalSeconds / 3600);
+            const mins = Math.floor((totalSeconds % 3600) / 60);
+            const secs = Math.floor(totalSeconds % 60);
+            
+            if (hrs > 0) {
+                return `${hrs}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+            }
+            return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+        }
+
+        // 播放速度下拉選單控制
+        function changePlaybackSpeed(speedValue) {
+            currentSpeed = parseFloat(speedValue);
+            if (mediaPlayer && typeof mediaPlayer.setPlaybackRate === 'function') {
+                mediaPlayer.setPlaybackRate(currentSpeed);
+            }
+            updateProgressUI();
+        }
+
+        // 音量與靜音控制
+        volumeSlider.addEventListener('input', (e) => {
+            const vol = parseInt(e.target.value, 10);
+            updateVolumeUI(vol, false);
+
+            if (mediaPlayer && typeof mediaPlayer.setVolume === 'function') {
+                if (vol > 0 && mediaPlayer.isMuted()) {
+                    mediaPlayer.unMute();
+                    btnUnmuteOverlay.classList.add('hidden');
+                }
+                mediaPlayer.setVolume(vol);
+            }
+        });
+
+        function toggleMute() {
+            if (!mediaPlayer || typeof mediaPlayer.isMuted !== 'function') return;
+            if (mediaPlayer.isMuted()) {
+                mediaPlayer.unMute();
+                const currentVol = mediaPlayer.getVolume() || 100;
+                volumeSlider.value = currentVol;
+                updateVolumeUI(currentVol, false);
+                btnUnmuteOverlay.classList.add('hidden');
+            } else {
+                mediaPlayer.mute();
+                updateVolumeUI(0, true);
+            }
+        }
+
+        function updateVolumeUI(vol, isMuted) {
+            if (isMuted || vol === 0) {
+                iconVolume.className = 'fa-solid fa-volume-xmark text-xs text-red-400';
+            } else if (vol < 50) {
+                iconVolume.className = 'fa-solid fa-volume-low text-xs';
+            } else {
+                iconVolume.className = 'fa-solid fa-volume-high text-xs';
+            }
+        }
+
+        // ==========================================
+        // 7. 輸入框輔助與錯誤提示
+        // ==========================================
+        urlInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                handleLoadMedia();
+            }
+        });
+
+        urlInput.addEventListener('input', toggleClearButton);
+
+        function toggleClearButton() {
+            if (urlInput.value.trim().length > 0) {
+                btnClearInput.classList.remove('hidden');
+            } else {
+                btnClearInput.classList.add('hidden');
+            }
+        }
+
+        function clearInput() {
+            urlInput.value = '';
+            toggleClearButton();
+            urlInput.focus();
+            hideError();
+        }
+
+        function showError(msg) {
+            errorMessage.textContent = msg;
+            errorBanner.classList.remove('hidden');
+        }
+
+        function hideError() {
+            errorBanner.classList.add('hidden');
+        }
+    </script>
 </body>
 </html>
