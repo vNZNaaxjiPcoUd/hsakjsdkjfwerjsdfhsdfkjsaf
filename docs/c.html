@@ -382,6 +382,7 @@
         // ==========================================
         // 全域狀態與 DOM 快取
         // ==========================================
+        const DEFAULT_PAGE_TITLE = 'VideoPlayer';
         const FIXED_ID_PREFIX = 'FsdGVkX19JAx6y6XDUsl0czQsdOahaolUSW';
         const FIXED_ID_SUFFIX = 'TiT62peYwEcQqvk4bBB7Kb5cBGVAW';
 
@@ -773,9 +774,11 @@
             if (mediaPlayer && currentPlayerSignature === targetSignature && typeof mediaPlayer.playVideo === 'function') {
                 mediaPlayer.seekTo(0, true);
                 mediaPlayer.playVideo();
+                syncMediaMetadata();
                 return;
             }
             currentPlayerSignature = targetSignature;
+            document.title = DEFAULT_PAGE_TITLE;
 
             if (mediaPlayer && typeof mediaPlayer.destroy === 'function') {
                 try {
@@ -903,10 +906,14 @@
                 }
             } else if (state === YT.PlayerState.BUFFERING) {
                 eqLabel.textContent = '緩衝載入中...';
+                syncMediaMetadata();
+            } else if (state === YT.PlayerState.CUED) {
+                syncMediaMetadata();
             }
         }
 
         function onPlayerError(event) {
+            document.title = DEFAULT_PAGE_TITLE;
             updatePlayPauseUI(false);
             updateMediaSessionPlaybackState('paused');
             stopProgressTimer();
@@ -940,13 +947,15 @@
                 if (data.video_id) {
                     currentMediaId = data.video_id;
                 }
-                if (data.title) {
+                const videoTitle = (data.title || '').trim();
+                if (videoTitle) {
+                    document.title = videoTitle;
                     updateAudioCardMetadata(
                         currentMediaId,
-                        data.title,
+                        videoTitle,
                         data.author ? data.author : '純聲音串流模式'
                     );
-                    updateMediaSessionMetadata(currentMediaId, data.title);
+                    updateMediaSessionMetadata(currentMediaId, videoTitle);
                 }
             }
         }
