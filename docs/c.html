@@ -189,8 +189,8 @@
             <span class="hidden md:inline">貼上</span>
         </button>
 
-        <!-- 複製按鈕（複製帶上 LIST ID / 影片 ID 的分享網址） -->
-        <button id="btn-copy-share" onclick="copyShareUrl()" title="複製分享連結（含播放清單 LIST ID）"
+        <!-- 複製按鈕（複製帶上 LIST ID / index / 影片 ID 的分享網址） -->
+        <button id="btn-copy-share" onclick="copyShareUrl()" title="複製分享連結（含播放清單與曲目編號）"
             class="h-9 px-2.5 sm:px-3 bg-emeraldDark-950 hover:bg-emeraldDark-800 active:scale-95 border border-emeraldDark-800 hover:border-emerald-500/50 text-emerald-300 font-medium text-xs sm:text-sm rounded-xl transition-all flex items-center gap-1.5 shrink-0">
             <i id="icon-copy-share" class="fa-solid fa-copy text-xs text-emerald-400"></i>
             <span id="text-copy-share" class="hidden md:inline">複製</span>
@@ -220,6 +220,17 @@
                 <span class="truncate">偵測到以本機檔案 (<code class="text-amber-300">file://</code>) 開啟，嵌入播放器可能會受限。建議透過伺服器開啟（例如執行 <code class="bg-black/40 px-1.5 py-0.5 rounded text-amber-300">python3 -m http.server 8000</code> 後開啟 <code class="text-amber-300">localhost:8000</code>）。</span>
             </div>
             <button onclick="document.getElementById('file-protocol-banner').classList.add('hidden')" class="text-amber-400 hover:text-amber-200 p-1 shrink-0">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
+        <!-- 播放清單單曲失敗自動跳轉通知橫幅 -->
+        <div id="skip-notice-banner" class="hidden bg-amber-950/90 border-b border-amber-500/30 px-3 py-2 text-xs text-amber-200 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+                <i class="fa-solid fa-forward text-amber-400 shrink-0"></i>
+                <span id="skip-notice-message" class="truncate">此曲目無法播放，已自動跳至下一首繼續播放。</span>
+            </div>
+            <button onclick="hideSkipNotice()" class="text-amber-400 hover:text-amber-200 p-1 shrink-0">
                 <i class="fa-solid fa-xmark"></i>
             </button>
         </div>
@@ -254,20 +265,20 @@
             <span>點擊開啟聲音</span>
         </button>
 
-        <!-- 尚未載入媒體的極簡引導畫面 -->
+        <!-- 尚未載入媒體的極簡引導畫面（預設畫面） -->
         <div id="empty-state" class="flex flex-col items-center justify-center p-6 text-center max-w-md">
             <div class="w-16 h-16 rounded-full bg-emeraldDark-900 border border-emeraldDark-800 flex items-center justify-center mb-4 text-emerald-500 shadow-inner">
                 <i class="fa-solid fa-wave-square text-2xl"></i>
             </div>
             <p class="text-sm sm:text-base font-medium text-emerald-100 mb-1.5">貼上影片或播放清單連結立即播放</p>
-            <p class="text-xs text-emerald-500/80 mb-5">支援在網址後方加上 <code class="text-emerald-400">?list=清單ID</code> 或 <code class="text-emerald-400">?影片網址</code> 自動載入播放</p>
+            <p class="text-xs text-emerald-500/80 mb-5">支援在網址後方加上 <code class="text-emerald-400">?list=清單ID&index=1</code> 或 <code class="text-emerald-400">?影片網址</code> 自動載入播放</p>
             <button onclick="loadSampleMedia()" class="px-4 py-2 rounded-xl bg-emeraldDark-900 hover:bg-emeraldDark-800 text-emerald-300 border border-emeraldDark-700 text-xs font-medium transition-colors flex items-center gap-2">
                 <i class="fa-solid fa-wand-magic-sparkles text-emerald-400"></i>
                 <span>載入範例音訊測試</span>
             </button>
         </div>
 
-        <!-- 無法嵌入播放時的中央外連引導卡片 -->
+        <!-- 無法嵌入播放時的備用外連引導卡片（預設隱藏，錯誤時主畫面回到預設畫面） -->
         <div id="playback-error-overlay" class="hidden absolute inset-0 z-20 bg-emeraldDark-950/92 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center">
             <div class="max-w-md w-full bg-emeraldDark-900 border border-red-500/30 rounded-2xl p-6 shadow-2xl flex flex-col items-center">
                 <div class="w-12 h-12 rounded-full bg-red-500/15 border border-red-500/30 flex items-center justify-center text-red-400 mb-3">
@@ -352,7 +363,7 @@
             <!-- 按鈕控制群組 -->
             <div class="w-full sm:w-auto flex flex-wrap sm:flex-nowrap items-center justify-between sm:justify-start gap-1.5 sm:gap-2 order-2 sm:order-1">
                 
-                <!-- 播放清單控制群組（貼入播放清單時自動顯示：回到第一首、上一首、下一首、隨機） -->
+                <!-- 播放清單控制群組（貼入播放清單時自動顯示：回到第一首、上一首、第幾首選單、下一首、隨機） -->
                 <div id="playlist-controls" class="hidden flex items-center gap-1 sm:gap-1.5 pr-1.5 border-r border-emeraldDark-800">
                     <button id="btn-first-track" onclick="playFirstTrack()" title="回到第一首"
                         class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-emeraldDark-950 hover:bg-emeraldDark-800 border border-emeraldDark-800 text-emerald-300 flex items-center justify-center transition-all active:scale-95">
@@ -363,6 +374,14 @@
                         class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-emeraldDark-950 hover:bg-emeraldDark-800 border border-emeraldDark-800 text-emerald-300 flex items-center justify-center transition-all active:scale-95">
                         <i class="fa-solid fa-backward-step text-xs"></i>
                     </button>
+
+                    <!-- 曲目選擇下拉選單：顯示目前第幾首並可直接選擇第幾首播放 -->
+                    <div class="relative">
+                        <select id="playlist-track-select" onchange="selectPlaylistTrack(this.value)" title="選擇播放清單第幾首"
+                            class="emerald-select h-8 sm:h-9 pl-2 pr-6 bg-emeraldDark-950 hover:bg-emeraldDark-850 border border-emeraldDark-800 focus:border-emerald-500 rounded-xl text-xs font-medium text-emerald-200 outline-none cursor-pointer transition-colors">
+                            <option value="0">第 1 首</option>
+                        </select>
+                    </div>
 
                     <button id="btn-next-track" onclick="nextTrack()" title="下一首"
                         class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-emeraldDark-950 hover:bg-emeraldDark-800 border border-emeraldDark-800 text-emerald-300 flex items-center justify-center transition-all active:scale-95">
@@ -375,7 +394,7 @@
                     </button>
                 </div>
 
-                <!-- 播放 / 暫停、快轉與重複播放 -->
+                <!-- 播放 / 暫停、快轉與三段式重複播放 -->
                 <div class="flex items-center gap-1 sm:gap-1.5">
                     <button onclick="skipTime(-10)" title="倒退 10 秒"
                         class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-emeraldDark-950 hover:bg-emeraldDark-800 border border-emeraldDark-800 text-emerald-300 flex items-center justify-center transition-all active:scale-95">
@@ -392,10 +411,11 @@
                         <i class="fa-solid fa-rotate-right text-xs"></i>
                     </button>
 
-                    <!-- 重複播放切換按鈕（預設開啟） -->
-                    <button id="btn-loop" onclick="toggleLoop()" aria-pressed="true" title="重複播放：已開啟（播完自動從頭播放）"
-                        class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/60 text-emerald-300 flex items-center justify-center transition-all active:scale-95">
+                    <!-- 重複播放切換按鈕（支援：重複整個列表 / 重複單曲 / 不重複） -->
+                    <button id="btn-loop" onclick="cycleLoopMode()" aria-label="重複播放模式" title="重複播放：重複整個列表（點擊切換為重複單曲）"
+                        class="relative w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/60 text-emerald-300 flex items-center justify-center transition-all active:scale-95">
                         <i class="fa-solid fa-repeat text-xs"></i>
+                        <span id="loop-one-badge" class="hidden absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-emerald-400 text-emeraldDark-950 text-[9px] font-bold flex items-center justify-center leading-none shadow">1</span>
                     </button>
                 </div>
 
@@ -460,6 +480,7 @@
         const FIXED_ID_SUFFIX = 'TiT62peYwEcQqvk4bBB7Kb5cBGVAW';
         const STORAGE_KEY_LAST_SESSION = 'vp_last_session_v1';
         const STORAGE_KEY_PLAYLIST_HISTORY = 'vp_playlist_history_v1';
+        const STORAGE_KEY_LOOP_MODE = 'vp_loop_mode_v1';
 
         let mediaPlayer = null;
         let isApiReady = false;
@@ -467,11 +488,16 @@
         let currentMediaId = null;
         let currentListId = null;
         let currentPlayerSignature = null;
+        let lastKnownPlaylistIndex = -1;
+        let pendingPlaylistJumpIndex = null;
+        let failedPlaylistIndices = new Set();
+        let consecutivePlaylistErrors = 0;
+        let skipNoticeTimer = null;
         let currentMode = 'video';
         let isSeeking = false;
         let progressInterval = null;
         let currentSpeed = 1.0;
-        let isLoopEnabled = true;
+        let loopMode = 'all'; // 'all' (重複整個列表) | 'one' (重複單曲) | 'off' (不重複)
         let isShuffleEnabled = false;
         let shouldBePlaying = false;
 
@@ -486,6 +512,8 @@
 
         const urlInput = document.getElementById('media-url-input');
         const btnClearInput = document.getElementById('btn-clear-input');
+        const skipNoticeBanner = document.getElementById('skip-notice-banner');
+        const skipNoticeMessage = document.getElementById('skip-notice-message');
         const errorBanner = document.getElementById('error-banner');
         const errorMessage = document.getElementById('error-message');
         const errorYtLink = document.getElementById('error-yt-link');
@@ -502,6 +530,7 @@
         const btnUnmuteOverlay = document.getElementById('btn-unmute-overlay');
 
         const playlistControls = document.getElementById('playlist-controls');
+        const playlistTrackSelect = document.getElementById('playlist-track-select');
         const btnShuffle = document.getElementById('btn-shuffle');
         const playlistBadge = document.getElementById('playlist-badge');
 
@@ -512,6 +541,7 @@
 
         const iconPlayPause = document.getElementById('icon-play-pause');
         const btnLoop = document.getElementById('btn-loop');
+        const loopOneBadge = document.getElementById('loop-one-badge');
         const seekSlider = document.getElementById('seek-slider');
         const currentTimeEl = document.getElementById('current-time');
         const totalDurationEl = document.getElementById('total-duration');
@@ -523,7 +553,7 @@
         const vinylDisc = document.getElementById('vinyl-disc');
 
         // ==========================================
-        // 本機儲存記憶讀寫（播放清單曲目記憶 + 最後播放紀錄）
+        // 本機儲存記憶讀寫（播放清單曲目記憶 + 最後播放紀錄 + 循環模式）
         // ==========================================
         function readJsonStorage(key, fallback) {
             try {
@@ -539,6 +569,21 @@
         function writeJsonStorage(key, value) {
             try {
                 localStorage.setItem(key, JSON.stringify(value));
+            } catch (e) {}
+        }
+
+        function loadSavedLoopMode() {
+            try {
+                const saved = localStorage.getItem(STORAGE_KEY_LOOP_MODE);
+                if (saved === 'all' || saved === 'one' || saved === 'off') {
+                    loopMode = saved;
+                }
+            } catch (e) {}
+        }
+
+        function saveLoopMode(mode) {
+            try {
+                localStorage.setItem(STORAGE_KEY_LOOP_MODE, mode);
             } catch (e) {}
         }
 
@@ -570,7 +615,6 @@
                 updatedAt: Date.now()
             };
 
-            // 最多保留最近 50 筆播放清單紀錄
             const keys = Object.keys(history);
             if (keys.length > 50) {
                 keys.sort((a, b) => (history[a].updatedAt || 0) - (history[b].updatedAt || 0));
@@ -582,14 +626,18 @@
             writeJsonStorage(STORAGE_KEY_PLAYLIST_HISTORY, history);
         }
 
-        function saveLastPlayedSession(videoId, listId) {
+        function saveLastPlayedSession(videoId, listId, index = null) {
             if (!videoId && !listId) return;
             const prev = readJsonStorage(STORAGE_KEY_LAST_SESSION, {});
             const resolvedVideoId = videoId || (prev.listId === listId ? prev.videoId : null);
+            const resolvedIndex = typeof index === 'number' && index >= 0
+                ? index
+                : (prev.listId === listId && typeof prev.index === 'number' ? prev.index : null);
 
             writeJsonStorage(STORAGE_KEY_LAST_SESSION, {
                 videoId: resolvedVideoId || null,
                 listId: listId || null,
+                index: resolvedIndex,
                 updatedAt: Date.now()
             });
         }
@@ -599,12 +647,26 @@
             if (!session || (!session.videoId && !session.listId)) return null;
             return {
                 videoId: session.videoId || null,
-                listId: session.listId || null
+                listId: session.listId || null,
+                savedIndex: typeof session.index === 'number' ? session.index : null
             };
+        }
+
+        function clearFailedLastSession(failedVideoId, failedListId) {
+            const last = getLastPlayedSession();
+            if (!last) return;
+            if (last.videoId === failedVideoId && last.listId === failedListId) {
+                try {
+                    localStorage.removeItem(STORAGE_KEY_LAST_SESSION);
+                } catch (e) {}
+            }
         }
 
         function applyPlaylistResumeIfAvailable(target) {
             if (!target || !target.listId || target.forceFirst) return target;
+            if (typeof target.savedIndex === 'number' && target.savedIndex >= 0) {
+                return target;
+            }
             if (!target.videoId) {
                 const saved = getSavedPlaylistTrack(target.listId);
                 if (saved) {
@@ -620,11 +682,16 @@
 
         function formatTargetForInput(target) {
             if (!target) return '';
-            if (target.videoId && target.listId) {
-                return `https://www.youtube.com/watch?v=${target.videoId}&list=${target.listId}`;
-            }
             if (target.listId) {
-                return target.listId;
+                const params = new URLSearchParams();
+                if (target.videoId) params.set('v', target.videoId);
+                params.set('list', target.listId);
+                if (typeof target.savedIndex === 'number' && target.savedIndex >= 0) {
+                    params.set('index', String(target.savedIndex + 1));
+                }
+                return target.videoId
+                    ? `https://www.youtube.com/watch?${params.toString()}`
+                    : `https://www.youtube.com/playlist?${params.toString()}`;
             }
             return target.videoId || '';
         }
@@ -637,6 +704,8 @@
                 document.getElementById('file-protocol-banner').classList.remove('hidden');
             }
 
+            loadSavedLoopMode();
+            updateLoopButtonUI();
             updateProgressBarVisibility();
             initMediaSessionHandlers();
             initBackgroundStabilityListeners();
@@ -646,11 +715,14 @@
                 const cleanedInput = normalizeWrappedInput(autoUrl);
                 urlInput.value = cleanedInput;
                 toggleClearButton();
-                const parsedTarget = extractMediaTarget(cleanedInput);
+                const parsedTarget = extractMediaTarget(autoUrl);
                 if (parsedTarget) {
                     const target = applyPlaylistResumeIfAvailable(parsedTarget);
                     currentMediaId = target.videoId;
                     currentListId = target.listId;
+                    if (typeof target.savedIndex === 'number' && target.savedIndex >= 0) {
+                        lastKnownPlaylistIndex = target.savedIndex;
+                    }
                     updatePlaylistControlsVisibility();
                     if (isApiReady) {
                         createOrLoadPlayer(target);
@@ -661,15 +733,18 @@
                     showError('網址參數中的影片或播放清單連結格式無效，請重新確認。');
                 }
             } else {
-                // 無網址預設參數時，自動載入上回記下的影片或播放清單當前曲目
                 const lastSession = getLastPlayedSession();
                 if (lastSession) {
                     const target = applyPlaylistResumeIfAvailable({
                         videoId: lastSession.videoId,
-                        listId: lastSession.listId
+                        listId: lastSession.listId,
+                        savedIndex: lastSession.savedIndex
                     });
                     currentMediaId = target.videoId;
                     currentListId = target.listId;
+                    if (typeof target.savedIndex === 'number' && target.savedIndex >= 0) {
+                        lastKnownPlaylistIndex = target.savedIndex;
+                    }
                     urlInput.value = formatTargetForInput(target);
                     toggleClearButton();
                     updatePlaylistControlsVisibility();
@@ -683,21 +758,34 @@
         });
 
         /**
-         * 將帶有固定前後綴包裝的編碼文字修整為純粹的 ID
+         * 將帶有固定前後綴包裝的編碼文字（含包在外部網址中的格式，如 https://h.jwint.net/b?FsdGVkX19...TiT62pe...）修整為純粹的 ID
          */
         function normalizeWrappedInput(rawText) {
             if (!rawText) return '';
             const trimmed = rawText.trim();
-            if (
-                trimmed.startsWith(FIXED_ID_PREFIX) &&
-                trimmed.endsWith(FIXED_ID_SUFFIX) &&
-                trimmed.length > FIXED_ID_PREFIX.length + FIXED_ID_SUFFIX.length
-            ) {
-                return trimmed.slice(
-                    FIXED_ID_PREFIX.length,
-                    trimmed.length - FIXED_ID_SUFFIX.length
-                ).trim();
+            const candidates = [trimmed];
+
+            try {
+                const decoded = decodeURIComponent(trimmed);
+                if (decoded !== trimmed) {
+                    candidates.push(decoded);
+                }
+            } catch (e) {}
+
+            for (const candidate of candidates) {
+                const prefixIdx = candidate.indexOf(FIXED_ID_PREFIX);
+                if (prefixIdx !== -1) {
+                    const contentStart = prefixIdx + FIXED_ID_PREFIX.length;
+                    const suffixIdx = candidate.indexOf(FIXED_ID_SUFFIX, contentStart);
+                    if (suffixIdx !== -1 && suffixIdx > contentStart) {
+                        const extractedId = candidate.slice(contentStart, suffixIdx).trim();
+                        if (extractedId) {
+                            return extractedId;
+                        }
+                    }
+                }
             }
+
             return trimmed;
         }
 
@@ -788,7 +876,7 @@
         }
 
         /**
-         * 解析 window.location.search 支援多種格式（包含 ?list=、?v=&list=、?網址、?url=）
+         * 解析 window.location.search 支援多種格式（包含 ?list=&index=、?v=&list=&index=、?網址、?url=）
          */
         function parseQueryMediaUrl() {
             const rawSearch = window.location.search;
@@ -817,12 +905,18 @@
             const params = new URLSearchParams(rawSearch);
             const vParam = params.get('v');
             const listParam = params.get('list');
+            const indexParam = params.get('index');
 
-            if (vParam && listParam) {
-                return `https://www.youtube.com/watch?v=${vParam}&list=${listParam}`;
-            }
             if (listParam) {
-                return `https://www.youtube.com/playlist?list=${listParam}`;
+                const buildParams = new URLSearchParams();
+                if (vParam) buildParams.set('v', vParam);
+                buildParams.set('list', listParam);
+                if (indexParam !== null && indexParam !== '') {
+                    buildParams.set('index', indexParam);
+                }
+                return vParam
+                    ? `https://www.youtube.com/watch?${buildParams.toString()}`
+                    : `https://www.youtube.com/playlist?${buildParams.toString()}`;
             }
             if (vParam) {
                 return vParam;
@@ -931,24 +1025,33 @@
         };
 
         /**
-         * 提取影片 ID 與播放清單 LIST ID（支援固定前後綴包裝字串、一般網址、播放清單網址與純 ID）
+         * 提取影片 ID、播放清單 LIST ID 與曲目索引 index（1 起始轉為 0 起始）
          */
         function extractMediaTarget(input) {
             if (!input) return null;
-            const trimmed = normalizeWrappedInput(input);
+            const rawTrimmed = input.trim();
+            const trimmed = normalizeWrappedInput(rawTrimmed);
 
-            // 純 11 碼影片 ID
-            if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) {
-                return { videoId: trimmed, listId: null };
+            let outerIndex = null;
+            const outerIndexMatch = rawTrimmed.match(/[?&]index=(\d+)/i);
+            if (outerIndexMatch) {
+                const oneBased = parseInt(outerIndexMatch[1], 10);
+                if (!isNaN(oneBased)) {
+                    outerIndex = Math.max(0, oneBased - 1);
+                }
             }
 
-            // 純播放清單 ID（常見前綴 PL, UU, LL, FL, OLAK5uy_, RD 等）
+            if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) {
+                return { videoId: trimmed, listId: null, savedIndex: null };
+            }
+
             if (/^(PL|UU|LL|FL|RD|OLAK5uy_)[a-zA-Z0-9_-]{10,}$/.test(trimmed)) {
-                return { videoId: null, listId: trimmed };
+                return { videoId: null, listId: trimmed, savedIndex: outerIndex };
             }
 
             let videoId = null;
             let listId = null;
+            let savedIndex = outerIndex;
 
             const videoMatch = trimmed.match(/(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?|shorts)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/i);
             if (videoMatch) {
@@ -960,8 +1063,16 @@
                 listId = listMatch[1];
             }
 
+            const indexMatch = trimmed.match(/[?&]index=(\d+)/i);
+            if (indexMatch) {
+                const oneBased = parseInt(indexMatch[1], 10);
+                if (!isNaN(oneBased)) {
+                    savedIndex = Math.max(0, oneBased - 1);
+                }
+            }
+
             if (videoId || listId) {
-                return { videoId, listId };
+                return { videoId, listId, savedIndex };
             }
 
             return null;
@@ -992,15 +1103,17 @@
             return null;
         }
 
-        function handleLoadMedia() {
+        function handleLoadMedia(rawSource = null) {
             hideError();
-            const normalized = normalizeWrappedInput(urlInput.value);
+            hideSkipNotice();
+            const sourceText = typeof rawSource === 'string' && rawSource.trim() ? rawSource.trim() : urlInput.value;
+            const normalized = normalizeWrappedInput(sourceText);
             if (urlInput.value !== normalized) {
                 urlInput.value = normalized;
                 toggleClearButton();
             }
 
-            const parsedTarget = extractMediaTarget(normalized);
+            const parsedTarget = extractMediaTarget(sourceText);
 
             if (!parsedTarget) {
                 showError('無法辨識的影片網址、播放清單 ID、編碼字串或 11 碼 ID，請重新輸入。');
@@ -1010,11 +1123,17 @@
             const target = applyPlaylistResumeIfAvailable(parsedTarget);
             currentMediaId = target.videoId;
             currentListId = target.listId;
+            failedPlaylistIndices.clear();
+            consecutivePlaylistErrors = 0;
+
+            if (typeof target.savedIndex === 'number' && target.savedIndex >= 0) {
+                lastKnownPlaylistIndex = target.savedIndex;
+            }
             shouldBePlaying = true;
             updatePlaylistControlsVisibility();
 
-            saveLastPlayedSession(currentMediaId, currentListId);
-            if (currentListId && currentMediaId) {
+            saveLastPlayedSession(currentMediaId, currentListId, target.savedIndex ?? null);
+            if (currentListId && (currentMediaId || typeof target.savedIndex === 'number')) {
                 savePlaylistTrack(currentListId, currentMediaId, target.savedIndex ?? null);
             }
 
@@ -1041,14 +1160,15 @@
                     throw new Error('Clipboard API unavailable');
                 }
                 const text = await navigator.clipboard.readText();
-                const cleaned = normalizeWrappedInput(text);
-                if (!cleaned) {
+                const rawTrimmed = (text || '').trim();
+                if (!rawTrimmed) {
                     showError('剪貼簿目前沒有文字內容。');
                     return;
                 }
+                const cleaned = normalizeWrappedInput(rawTrimmed);
                 urlInput.value = cleaned;
                 toggleClearButton();
-                handleLoadMedia();
+                handleLoadMedia(rawTrimmed);
             } catch (e) {
                 urlInput.focus();
                 showError('無法自動讀取剪貼簿（請確認瀏覽器權限），請在輸入框直接貼上後按播放。');
@@ -1056,18 +1176,40 @@
         }
 
         /**
-         * 產生並複製可直接播放清單（帶上 LIST ID）或影片的分享 URL 到剪貼簿
+         * 產生並複製可直接播放清單（帶上 LIST ID 與目前曲目 index）或影片的分享 URL 到剪貼簿
          */
         async function copyShareUrl() {
             hideError();
 
             let shareVideoId = currentMediaId;
             let shareListId = currentListId;
+            let shareIndex = null;
+
+            if (mediaPlayer && typeof mediaPlayer.getPlaylistIndex === 'function') {
+                const playerIdx = mediaPlayer.getPlaylistIndex();
+                if (typeof playerIdx === 'number' && playerIdx >= 0) {
+                    shareIndex = playerIdx;
+                }
+            }
+            if (shareIndex === null && lastKnownPlaylistIndex >= 0) {
+                shareIndex = lastKnownPlaylistIndex;
+            }
+
             if (!shareVideoId && !shareListId && urlInput.value.trim()) {
                 const parsed = extractMediaTarget(urlInput.value);
                 if (parsed) {
                     shareVideoId = parsed.videoId;
                     shareListId = parsed.listId;
+                    if (shareIndex === null && typeof parsed.savedIndex === 'number') {
+                        shareIndex = parsed.savedIndex;
+                    }
+                }
+            }
+
+            if (shareListId && shareIndex === null) {
+                const saved = getSavedPlaylistTrack(shareListId);
+                if (saved && typeof saved.index === 'number' && saved.index >= 0) {
+                    shareIndex = saved.index;
                 }
             }
 
@@ -1084,6 +1226,7 @@
                     shareParams.set('v', shareVideoId);
                 }
                 shareParams.set('list', shareListId);
+                shareParams.set('index', String((shareIndex !== null && shareIndex >= 0 ? shareIndex : 0) + 1));
             } else if (shareVideoId) {
                 shareParams.set('v', shareVideoId);
             }
@@ -1152,6 +1295,9 @@
             playerWrapper.classList.remove('hidden');
             controlsPanel.classList.remove('opacity-45', 'pointer-events-none');
 
+            failedPlaylistIndices.clear();
+            consecutivePlaylistErrors = 0;
+
             applyModeVisuals();
             updatePlaylistControlsVisibility();
             updateAudioCardMetadata(videoId, '載入中...', listId ? '播放清單載入中...' : '正在讀取媒體資訊');
@@ -1159,12 +1305,19 @@
 
             const targetSignature = `${videoId || ''}|${listId || ''}`;
             if (mediaPlayer && currentPlayerSignature === targetSignature && typeof mediaPlayer.playVideo === 'function') {
-                mediaPlayer.seekTo(0, true);
-                mediaPlayer.playVideo();
+                if (listId && typeof savedIndex === 'number' && savedIndex >= 0 && typeof mediaPlayer.playVideoAt === 'function') {
+                    lastKnownPlaylistIndex = savedIndex;
+                    mediaPlayer.playVideoAt(savedIndex);
+                } else {
+                    mediaPlayer.seekTo(0, true);
+                    mediaPlayer.playVideo();
+                }
                 syncMediaMetadata();
                 return;
             }
             currentPlayerSignature = targetSignature;
+            lastKnownPlaylistIndex = typeof savedIndex === 'number' ? savedIndex : -1;
+            pendingPlaylistJumpIndex = (listId && typeof savedIndex === 'number' && savedIndex > 0) ? savedIndex : null;
             document.title = DEFAULT_PAGE_TITLE;
 
             if (mediaPlayer && typeof mediaPlayer.destroy === 'function') {
@@ -1196,7 +1349,10 @@
             if (listId) {
                 params.set('listType', 'playlist');
                 params.set('list', listId);
-                if (isLoopEnabled) {
+                if (typeof savedIndex === 'number' && savedIndex > 0 && !videoId) {
+                    params.set('index', String(savedIndex));
+                }
+                if (loopMode === 'all') {
                     params.set('loop', '1');
                 }
             }
@@ -1220,25 +1376,78 @@
         }
 
         // ==========================================
-        // 4. 播放器狀態回呼與自動播放降級處理
+        // 4. 播放器狀態回呼、自動播放降級與錯誤處理（播放清單失敗自動跳轉下一首）
         // ==========================================
+        function resetToDefaultScreen() {
+            shouldBePlaying = false;
+            pendingTarget = null;
+            currentMediaId = null;
+            currentListId = null;
+            currentPlayerSignature = null;
+            lastKnownPlaylistIndex = -1;
+            pendingPlaylistJumpIndex = null;
+            failedPlaylistIndices.clear();
+            consecutivePlaylistErrors = 0;
+            document.title = DEFAULT_PAGE_TITLE;
+
+            stopProgressTimer();
+            stopAudioKeepAlive();
+            releaseScreenWakeLock();
+
+            if (mediaPlayer && typeof mediaPlayer.destroy === 'function') {
+                try {
+                    mediaPlayer.destroy();
+                } catch (e) {}
+            }
+            mediaPlayer = null;
+
+            const container = document.getElementById('embed-player-container');
+            if (container) {
+                container.innerHTML = '';
+            }
+
+            playerWrapper.classList.add('hidden');
+            audioCard.classList.add('hidden');
+            playbackErrorOverlay.classList.add('hidden');
+            btnUnmuteOverlay.classList.add('hidden');
+            emptyState.classList.remove('hidden');
+
+            controlsPanel.classList.add('opacity-45', 'pointer-events-none');
+            playlistControls.classList.add('hidden');
+            playlistBadge.classList.add('hidden');
+            if (playlistTrackSelect) {
+                playlistTrackSelect.innerHTML = '<option value="0">第 1 首</option>';
+            }
+
+            updatePlayPauseUI(false);
+            updateMediaSessionPlaybackState('none');
+            seekSlider.value = 0;
+            seekSlider.style.background = '';
+            currentTimeEl.textContent = '00:00';
+            totalDurationEl.textContent = '00:00';
+        }
+
+        function applyPlayerLoopSetting() {
+            if (!mediaPlayer || typeof mediaPlayer.setLoop !== 'function') return;
+            mediaPlayer.setLoop(loopMode === 'all');
+        }
+
         function onPlayerReady(event, target = {}) {
             const targetVol = parseInt(volumeSlider.value, 10);
             event.target.setVolume(targetVol);
             event.target.setPlaybackRate(currentSpeed);
-            if (typeof event.target.setLoop === 'function') {
-                event.target.setLoop(isLoopEnabled);
-            }
+            applyPlayerLoopSetting();
+
             if (isShuffleEnabled && typeof event.target.setShuffle === 'function') {
                 event.target.setShuffle(true);
             }
 
-            // 若僅有儲存的清單索引（例如原儲存影片已失效或未帶 videoId），跳轉至該索引位置
             if (target.listId && typeof target.savedIndex === 'number' && target.savedIndex > 0) {
                 const currentIdx = typeof event.target.getPlaylistIndex === 'function' ? event.target.getPlaylistIndex() : -1;
-                if ((!target.videoId || currentIdx === 0) && typeof event.target.playVideoAt === 'function') {
+                if (currentIdx !== target.savedIndex && typeof event.target.playVideoAt === 'function') {
                     event.target.playVideoAt(target.savedIndex);
                 } else {
+                    pendingPlaylistJumpIndex = null;
                     event.target.playVideo();
                 }
             } else {
@@ -1280,6 +1489,30 @@
         function onPlayerStateChange(event) {
             const state = event.data;
             if (state === YT.PlayerState.PLAYING) {
+                if (
+                    pendingPlaylistJumpIndex !== null &&
+                    mediaPlayer &&
+                    typeof mediaPlayer.getPlaylistIndex === 'function' &&
+                    typeof mediaPlayer.playVideoAt === 'function'
+                ) {
+                    const targetIdx = pendingPlaylistJumpIndex;
+                    pendingPlaylistJumpIndex = null;
+                    const actualIdx = mediaPlayer.getPlaylistIndex();
+                    if (typeof actualIdx === 'number' && actualIdx >= 0 && actualIdx !== targetIdx) {
+                        mediaPlayer.playVideoAt(targetIdx);
+                        return;
+                    }
+                }
+
+                // 播放成功：重設連續失敗計數，並把目前曲目移出失敗集合
+                consecutivePlaylistErrors = 0;
+                if (mediaPlayer && typeof mediaPlayer.getPlaylistIndex === 'function') {
+                    const activeIdx = mediaPlayer.getPlaylistIndex();
+                    if (typeof activeIdx === 'number' && activeIdx >= 0) {
+                        failedPlaylistIndices.delete(activeIdx);
+                    }
+                }
+
                 shouldBePlaying = true;
                 hideError();
                 updatePlayPauseUI(true);
@@ -1311,29 +1544,58 @@
                 stopAudioKeepAlive();
                 releaseScreenWakeLock();
             } else if (state === YT.PlayerState.ENDED) {
-                if (isLoopEnabled && mediaPlayer && typeof mediaPlayer.seekTo === 'function') {
-                    if (currentListId && typeof mediaPlayer.getPlaylist === 'function') {
+                // 1. 重複單曲模式
+                if (loopMode === 'one' && mediaPlayer) {
+                    if (isPlaylistActive() && typeof mediaPlayer.playVideoAt === 'function' && lastKnownPlaylistIndex >= 0) {
+                        mediaPlayer.playVideoAt(lastKnownPlaylistIndex);
+                        if (typeof mediaPlayer.seekTo === 'function') {
+                            mediaPlayer.seekTo(0, true);
+                        }
+                    } else if (typeof mediaPlayer.seekTo === 'function') {
+                        mediaPlayer.seekTo(0, true);
+                        mediaPlayer.playVideo();
+                    }
+                    updateProgressUI(0, mediaPlayer.getDuration() || 0);
+                    return;
+                }
+
+                // 2. 重複整個列表模式
+                if (loopMode === 'all' && mediaPlayer) {
+                    if (isPlaylistActive() && typeof mediaPlayer.getPlaylist === 'function') {
                         const playlist = mediaPlayer.getPlaylist();
                         if (Array.isArray(playlist) && playlist.length > 1 && typeof mediaPlayer.playVideoAt === 'function') {
-                            if (isShuffleEnabled && typeof mediaPlayer.setShuffle === 'function') {
-                                mediaPlayer.setShuffle(true);
-                            }
-                            mediaPlayer.playVideoAt(0);
+                            setTimeout(() => {
+                                if (
+                                    loopMode === 'all' &&
+                                    mediaPlayer &&
+                                    typeof mediaPlayer.getPlayerState === 'function' &&
+                                    mediaPlayer.getPlayerState() === YT.PlayerState.ENDED
+                                ) {
+                                    if (isShuffleEnabled && typeof mediaPlayer.setShuffle === 'function') {
+                                        mediaPlayer.setShuffle(true);
+                                    }
+                                    mediaPlayer.playVideoAt(0);
+                                }
+                            }, 450);
                             return;
                         }
                     }
-                    mediaPlayer.seekTo(0, true);
-                    mediaPlayer.playVideo();
-                    updateProgressUI(0, mediaPlayer.getDuration() || 0);
-                } else {
-                    shouldBePlaying = false;
-                    updatePlayPauseUI(false);
-                    updateMediaSessionPlaybackState('paused');
-                    stopProgressTimer();
-                    updateProgressUI();
-                    stopAudioKeepAlive();
-                    releaseScreenWakeLock();
+                    if (typeof mediaPlayer.seekTo === 'function') {
+                        mediaPlayer.seekTo(0, true);
+                        mediaPlayer.playVideo();
+                        updateProgressUI(0, mediaPlayer.getDuration() || 0);
+                    }
+                    return;
                 }
+
+                // 3. 不重複模式
+                shouldBePlaying = false;
+                updatePlayPauseUI(false);
+                updateMediaSessionPlaybackState('paused');
+                stopProgressTimer();
+                updateProgressUI();
+                stopAudioKeepAlive();
+                releaseScreenWakeLock();
             } else if (state === YT.PlayerState.BUFFERING) {
                 eqLabel.textContent = '緩衝載入中...';
                 syncMediaMetadata();
@@ -1343,37 +1605,153 @@
             }
         }
 
-        function onPlayerError(event) {
-            shouldBePlaying = false;
-            document.title = DEFAULT_PAGE_TITLE;
-            updatePlayPauseUI(false);
-            updateMediaSessionPlaybackState('paused');
-            stopProgressTimer();
-            stopAudioKeepAlive();
-            releaseScreenWakeLock();
-            btnUnmuteOverlay.classList.add('hidden');
+        /**
+         * 根據目前播放清單狀態、失敗紀錄與循環/隨機設定，尋找下一首可播放曲目索引
+         */
+        function findNextPlayablePlaylistIndex(failedIndex, totalTracks) {
+            if (!totalTracks || totalTracks <= 0) return -1;
 
-            let msg = `無法嵌入播放（錯誤代碼 ${event.data}）。`;
-            switch (event.data) {
-                case 2:
-                    msg = '無效的影片或播放清單參數，請確認網址是否正確。';
-                    break;
-                case 5:
-                    msg = 'HTML5 播放器發生錯誤，無法於此嵌入播放此內容。';
-                    break;
-                case 100:
-                    msg = '找不到此影片或播放清單（可能已被刪除、設為私人內容或需登入觀看）。';
-                    break;
-                case 101:
-                case 150:
-                    msg = '此影片擁有者已停用嵌入式播放或限制外部播放。';
-                    break;
-                case 153:
-                    msg = '播放器設定受限（153）：若為本機 file:// 開啟或來源受限，請改用網頁伺服器或點擊下方連結前往 YouTube。';
-                    break;
+            const available = [];
+            for (let i = 0; i < totalTracks; i++) {
+                if (!failedPlaylistIndices.has(i)) {
+                    available.push(i);
+                }
+            }
+            if (available.length === 0) return -1;
+
+            // 隨機播放模式：從尚未失敗的曲目中隨機挑選一首
+            if (isShuffleEnabled) {
+                const randPos = Math.floor(Math.random() * available.length);
+                return available[randPos];
             }
 
+            // 循序模式：先往後方曲目尋找
+            for (let idx = failedIndex + 1; idx < totalTracks; idx++) {
+                if (!failedPlaylistIndices.has(idx)) {
+                    return idx;
+                }
+            }
+
+            // 若後方已無可播曲目，在重複模式下（'all' 或 'one'）從第 1 首往後找尚未失敗的曲目
+            if (loopMode !== 'off') {
+                for (let idx = 0; idx < failedIndex; idx++) {
+                    if (!failedPlaylistIndices.has(idx)) {
+                        return idx;
+                    }
+                }
+            }
+
+            return -1;
+        }
+
+        function onPlayerError(event) {
             const ytUrl = getCurrentYouTubeUrl();
+            const isPlaylist = isPlaylistActive();
+
+            // 播放清單模式：若單曲播放失敗，自動跳轉至下一首繼續播放，不中斷整份清單
+            if (isPlaylist && mediaPlayer) {
+                const playlist = typeof mediaPlayer.getPlaylist === 'function' ? mediaPlayer.getPlaylist() : null;
+                const totalTracks = Array.isArray(playlist) ? playlist.length : 0;
+
+                let failedIdx = typeof mediaPlayer.getPlaylistIndex === 'function' ? mediaPlayer.getPlaylistIndex() : -1;
+                if ((typeof failedIdx !== 'number' || failedIdx < 0) && totalTracks > 0 && currentMediaId) {
+                    const idxById = playlist.indexOf(currentMediaId);
+                    if (idxById >= 0) {
+                        failedIdx = idxById;
+                    }
+                }
+                if (typeof failedIdx !== 'number' || failedIdx < 0) {
+                    failedIdx = lastKnownPlaylistIndex >= 0 ? lastKnownPlaylistIndex : 0;
+                }
+
+                failedPlaylistIndices.add(failedIdx);
+                consecutivePlaylistErrors += 1;
+
+                // 情況 1：已知清單曲目總數
+                if (totalTracks > 0) {
+                    const nextIdx = (failedPlaylistIndices.size < totalTracks && consecutivePlaylistErrors < totalTracks)
+                        ? findNextPlayablePlaylistIndex(failedIdx, totalTracks)
+                        : -1;
+
+                    if (nextIdx >= 0 && typeof mediaPlayer.playVideoAt === 'function') {
+                        const nextVideoId = playlist[nextIdx] || null;
+                        if (nextVideoId) {
+                            currentMediaId = nextVideoId;
+                        }
+                        lastKnownPlaylistIndex = nextIdx;
+                        pendingPlaylistJumpIndex = null;
+                        shouldBePlaying = true;
+
+                        if (currentListId) {
+                            savePlaylistTrack(currentListId, nextVideoId, nextIdx);
+                            saveLastPlayedSession(nextVideoId, currentListId, nextIdx);
+                        }
+
+                        updatePlaylistBadge();
+                        updateAudioCardMetadata(nextVideoId, '正在跳轉至下一首...', `第 ${failedIdx + 1} 首無法播放，改播第 ${nextIdx + 1} 首`);
+                        showSkipNotice(`第 ${failedIdx + 1} 首無法播放（錯誤代碼 ${event.data}），已自動跳至第 ${nextIdx + 1} 首繼續播放。`);
+
+                        setTimeout(() => {
+                            if (mediaPlayer && typeof mediaPlayer.playVideoAt === 'function') {
+                                mediaPlayer.playVideoAt(nextIdx);
+                            }
+                        }, 300);
+                        return;
+                    }
+
+                    // 不重複模式下清單後半段已無可播曲目：正常結束播放而不摧毀播放器
+                    if (loopMode === 'off' && failedPlaylistIndices.size < totalTracks) {
+                        shouldBePlaying = false;
+                        updatePlayPauseUI(false);
+                        updateMediaSessionPlaybackState('paused');
+                        stopProgressTimer();
+                        stopAudioKeepAlive();
+                        releaseScreenWakeLock();
+                        showSkipNotice(`第 ${failedIdx + 1} 首無法播放，且播放清單後方已無其他可播放曲目。`);
+                        return;
+                    }
+                } else if (consecutivePlaylistErrors <= 2 && typeof mediaPlayer.nextVideo === 'function') {
+                    // 情況 2：清單陣列尚未回傳時的保底嘗試跳下一首（最多嘗試 2 次避免無效清單 ID 無限迴圈）
+                    shouldBePlaying = true;
+                    showSkipNotice(`目前曲目無法播放（錯誤代碼 ${event.data}），正在嘗試播放下一首...`);
+                    setTimeout(() => {
+                        if (mediaPlayer && typeof mediaPlayer.nextVideo === 'function') {
+                            mediaPlayer.nextVideo();
+                        }
+                    }, 300);
+                    return;
+                }
+            }
+
+            // 單曲播放失敗，或整份播放清單所有曲目皆無法播放時，還原預設畫面並顯示錯誤提示
+            clearFailedLastSession(currentMediaId, currentListId);
+            resetToDefaultScreen();
+
+            let msg = isPlaylist
+                ? `播放清單中的所有曲目皆無法在此內嵌播放器中播放（錯誤代碼 ${event.data}）。`
+                : `無法在此內嵌播放器中播放（錯誤代碼 ${event.data}）。`;
+
+            if (!isPlaylist) {
+                switch (event.data) {
+                    case 2:
+                        msg = '無法在此內嵌播放器中播放：無效的影片或播放清單參數。';
+                        break;
+                    case 5:
+                        msg = '無法在此內嵌播放器中播放：HTML5 播放器發生錯誤。';
+                        break;
+                    case 100:
+                        msg = '無法在此內嵌播放器中播放：找不到此影片或播放清單（可能已刪除或設為私人）。';
+                        break;
+                    case 101:
+                    case 150:
+                        msg = '無法在此內嵌播放器中播放：影片擁有者已停用嵌入式播放或限制外部存取。';
+                        break;
+                    case 153:
+                        msg = '無法在此內嵌播放器中播放（153）：來源受限或以本機 file:// 開啟。';
+                        break;
+                }
+            }
+
             showError(msg, ytUrl);
         }
 
@@ -1384,14 +1762,20 @@
                 if (data.video_id) {
                     currentMediaId = data.video_id;
 
-                    // 記錄當前播放的單曲或清單曲目，供下次重載接續播放
                     const playlistIdx = typeof mediaPlayer.getPlaylistIndex === 'function'
                         ? mediaPlayer.getPlaylistIndex()
                         : null;
-                    if (currentListId) {
-                        savePlaylistTrack(currentListId, currentMediaId, playlistIdx);
+                    if (typeof playlistIdx === 'number' && playlistIdx >= 0) {
+                        lastKnownPlaylistIndex = playlistIdx;
                     }
-                    saveLastPlayedSession(currentMediaId, currentListId);
+                    const effectiveIdx = (typeof playlistIdx === 'number' && playlistIdx >= 0)
+                        ? playlistIdx
+                        : (lastKnownPlaylistIndex >= 0 ? lastKnownPlaylistIndex : null);
+
+                    if (currentListId) {
+                        savePlaylistTrack(currentListId, currentMediaId, effectiveIdx);
+                    }
+                    saveLastPlayedSession(currentMediaId, currentListId, effectiveIdx);
                 }
                 const videoTitle = (data.title || '').trim();
                 const authorName = data.author ? data.author : '純聲音串流模式';
@@ -1474,7 +1858,7 @@
         }
 
         // ==========================================
-        // 6. 播放清單控制 (回到第一首、上一首、下一首、隨機播放)
+        // 6. 播放清單控制 (回到第一首、上一首、選單選曲、下一首、隨機播放)
         // ==========================================
         function isPlaylistActive() {
             if (currentListId) return true;
@@ -1488,10 +1872,90 @@
         function updatePlaylistControlsVisibility() {
             if (isPlaylistActive()) {
                 playlistControls.classList.remove('hidden');
+                updatePlaylistTrackSelector();
                 updatePlaylistBadge();
             } else {
                 playlistControls.classList.add('hidden');
                 playlistBadge.classList.add('hidden');
+            }
+        }
+
+        /**
+         * 同步播放清單曲目選單選項與目前播放第幾首狀態
+         */
+        function updatePlaylistTrackSelector() {
+            if (!playlistTrackSelect || !isPlaylistActive()) return;
+
+            const list = (mediaPlayer && typeof mediaPlayer.getPlaylist === 'function')
+                ? mediaPlayer.getPlaylist()
+                : null;
+            const rawIdx = (mediaPlayer && typeof mediaPlayer.getPlaylistIndex === 'function')
+                ? mediaPlayer.getPlaylistIndex()
+                : -1;
+
+            const currentIdx = (typeof rawIdx === 'number' && rawIdx >= 0)
+                ? rawIdx
+                : (lastKnownPlaylistIndex >= 0 ? lastKnownPlaylistIndex : 0);
+
+            const hasKnownTotal = Array.isArray(list) && list.length > 0;
+            const totalCount = hasKnownTotal ? list.length : Math.max(1, currentIdx + 1);
+            const expectedFirstLabel = hasKnownTotal ? `第 1 / ${totalCount} 首` : '第 1 首';
+
+            if (
+                playlistTrackSelect.options.length !== totalCount ||
+                (playlistTrackSelect.options[0] && playlistTrackSelect.options[0].textContent !== expectedFirstLabel)
+            ) {
+                const fragment = document.createDocumentFragment();
+                for (let i = 0; i < totalCount; i++) {
+                    const opt = document.createElement('option');
+                    opt.value = String(i);
+                    opt.textContent = hasKnownTotal
+                        ? `第 ${i + 1} / ${totalCount} 首`
+                        : `第 ${i + 1} 首`;
+                    fragment.appendChild(opt);
+                }
+                playlistTrackSelect.innerHTML = '';
+                playlistTrackSelect.appendChild(fragment);
+            }
+
+            if (currentIdx >= 0 && currentIdx < totalCount) {
+                playlistTrackSelect.value = String(currentIdx);
+            }
+        }
+
+        function selectPlaylistTrack(indexValue) {
+            const trackIdx = parseInt(indexValue, 10);
+            if (isNaN(trackIdx) || trackIdx < 0) return;
+
+            shouldBePlaying = true;
+            lastKnownPlaylistIndex = trackIdx;
+            pendingPlaylistJumpIndex = null;
+            consecutivePlaylistErrors = 0;
+            failedPlaylistIndices.delete(trackIdx);
+            hideSkipNotice();
+
+            if (mediaPlayer && typeof mediaPlayer.playVideoAt === 'function') {
+                const list = typeof mediaPlayer.getPlaylist === 'function' ? mediaPlayer.getPlaylist() : null;
+                const targetVideoId = Array.isArray(list) && list[trackIdx] ? list[trackIdx] : null;
+                if (targetVideoId) {
+                    currentMediaId = targetVideoId;
+                }
+                if (currentListId) {
+                    savePlaylistTrack(currentListId, targetVideoId, trackIdx);
+                    saveLastPlayedSession(targetVideoId, currentListId, trackIdx);
+                }
+                mediaPlayer.playVideoAt(trackIdx);
+                updatePlaylistBadge();
+                setTimeout(() => {
+                    syncMediaMetadata();
+                }, 350);
+                return;
+            }
+
+            if (currentListId) {
+                savePlaylistTrack(currentListId, null, trackIdx);
+                currentPlayerSignature = null;
+                createOrLoadPlayer({ videoId: null, listId: currentListId, savedIndex: trackIdx });
             }
         }
 
@@ -1500,29 +1964,40 @@
                 playlistBadge.classList.add('hidden');
                 return;
             }
+            updatePlaylistTrackSelector();
             playlistBadge.classList.remove('hidden');
+            const loopTag = loopMode === 'one' ? ' · 單曲循環' : '';
             if (mediaPlayer && typeof mediaPlayer.getPlaylist === 'function' && typeof mediaPlayer.getPlaylistIndex === 'function') {
                 const list = mediaPlayer.getPlaylist();
                 const idx = mediaPlayer.getPlaylistIndex();
                 if (Array.isArray(list) && list.length > 0 && typeof idx === 'number' && idx >= 0) {
                     const shuffleTag = isShuffleEnabled ? ' · 隨機' : '';
-                    playlistBadge.textContent = `播放清單 · 第 ${idx + 1} / ${list.length} 首${shuffleTag}`;
+                    playlistBadge.textContent = `播放清單 · 第 ${idx + 1} / ${list.length} 首${shuffleTag}${loopTag}`;
                     return;
                 }
             }
-            playlistBadge.textContent = isShuffleEnabled ? '播放清單 · 隨機播放' : '播放清單';
+            if (lastKnownPlaylistIndex >= 0) {
+                playlistBadge.textContent = `播放清單 · 第 ${lastKnownPlaylistIndex + 1} 首${loopTag}`;
+                return;
+            }
+            playlistBadge.textContent = `${isShuffleEnabled ? '播放清單 · 隨機播放' : '播放清單'}${loopTag}`;
         }
 
         function playFirstTrack() {
             if (!mediaPlayer) return;
             shouldBePlaying = true;
+            lastKnownPlaylistIndex = 0;
+            pendingPlaylistJumpIndex = null;
+            consecutivePlaylistErrors = 0;
+            failedPlaylistIndices.delete(0);
+            hideSkipNotice();
 
             if (typeof mediaPlayer.getPlaylist === 'function' && typeof mediaPlayer.playVideoAt === 'function') {
                 const list = mediaPlayer.getPlaylist();
                 const firstVideoId = Array.isArray(list) && list.length > 0 ? list[0] : null;
                 if (currentListId) {
                     savePlaylistTrack(currentListId, firstVideoId, 0);
-                    saveLastPlayedSession(firstVideoId, currentListId);
+                    saveLastPlayedSession(firstVideoId, currentListId, 0);
                 }
                 mediaPlayer.playVideoAt(0);
                 if (typeof mediaPlayer.seekTo === 'function') {
@@ -1544,6 +2019,9 @@
         function prevTrack() {
             if (!mediaPlayer || typeof mediaPlayer.previousVideo !== 'function') return;
             shouldBePlaying = true;
+            pendingPlaylistJumpIndex = null;
+            consecutivePlaylistErrors = 0;
+            hideSkipNotice();
             mediaPlayer.previousVideo();
             setTimeout(() => {
                 syncMediaMetadata();
@@ -1553,6 +2031,9 @@
         function nextTrack() {
             if (!mediaPlayer || typeof mediaPlayer.nextVideo !== 'function') return;
             shouldBePlaying = true;
+            pendingPlaylistJumpIndex = null;
+            consecutivePlaylistErrors = 0;
+            hideSkipNotice();
             mediaPlayer.nextVideo();
             setTimeout(() => {
                 syncMediaMetadata();
@@ -1636,7 +2117,6 @@
 
             if (!mediaPlayer || typeof mediaPlayer.pauseVideo !== 'function') return;
 
-            // 平緩音量淡出後暫停播放，並恢復原始音量設定
             const originalVolume = parseInt(volumeSlider.value, 10) || 100;
             const wasMuted = typeof mediaPlayer.isMuted === 'function' ? mediaPlayer.isMuted() : false;
             let step = 0;
@@ -1666,7 +2146,7 @@
         }
 
         // ==========================================
-        // 8. 基礎播放控制 (播放/暫停、重複播放、時間軸、速度選單、音量)
+        // 8. 基礎播放控制 (播放/暫停、三段式重複播放、時間軸、速度選單、音量)
         // ==========================================
         function togglePlayPause() {
             if (!mediaPlayer || typeof mediaPlayer.getPlayerState !== 'function') return;
@@ -1686,20 +2166,38 @@
             }
         }
 
-        function toggleLoop() {
-            isLoopEnabled = !isLoopEnabled;
-            btnLoop.setAttribute('aria-pressed', String(isLoopEnabled));
-
-            if (isLoopEnabled) {
-                btnLoop.className = 'w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/60 text-emerald-300 flex items-center justify-center transition-all active:scale-95';
-                btnLoop.title = '重複播放：已開啟（播完自動從頭播放）';
+        /**
+         * 循環切換重複播放模式：重複整個列表 ('all') -> 重複單曲 ('one') -> 不重複 ('off')
+         */
+        function cycleLoopMode() {
+            if (loopMode === 'all') {
+                loopMode = 'one';
+            } else if (loopMode === 'one') {
+                loopMode = 'off';
             } else {
-                btnLoop.className = 'w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-emeraldDark-950 hover:bg-emeraldDark-800 border border-emeraldDark-800 text-emerald-500/60 flex items-center justify-center transition-all active:scale-95';
-                btnLoop.title = '重複播放：已關閉';
+                loopMode = 'all';
             }
 
-            if (mediaPlayer && typeof mediaPlayer.setLoop === 'function') {
-                mediaPlayer.setLoop(isLoopEnabled);
+            saveLoopMode(loopMode);
+            updateLoopButtonUI();
+            applyPlayerLoopSetting();
+            updatePlaylistBadge();
+        }
+
+        function updateLoopButtonUI() {
+            if (!btnLoop) return;
+            if (loopMode === 'all') {
+                btnLoop.className = 'relative w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/60 text-emerald-300 flex items-center justify-center transition-all active:scale-95';
+                if (loopOneBadge) loopOneBadge.classList.add('hidden');
+                btnLoop.title = '重複播放：重複整個列表（點擊切換為重複單曲）';
+            } else if (loopMode === 'one') {
+                btnLoop.className = 'relative w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-emerald-500/25 hover:bg-emerald-500/35 border border-emerald-400 text-emerald-200 flex items-center justify-center transition-all active:scale-95';
+                if (loopOneBadge) loopOneBadge.classList.remove('hidden');
+                btnLoop.title = '重複播放：重複單曲（點擊切換為不重複）';
+            } else {
+                btnLoop.className = 'relative w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-emeraldDark-950 hover:bg-emeraldDark-800 border border-emeraldDark-800 text-emerald-500/60 flex items-center justify-center transition-all active:scale-95';
+                if (loopOneBadge) loopOneBadge.classList.add('hidden');
+                btnLoop.title = '重複播放：不重複（點擊切換為重複整個列表）';
             }
         }
 
@@ -1868,25 +2366,41 @@
             toggleClearButton();
             urlInput.focus();
             hideError();
+            hideSkipNotice();
+        }
+
+        function showSkipNotice(msg) {
+            if (!skipNoticeBanner || !skipNoticeMessage) return;
+            skipNoticeMessage.textContent = msg;
+            skipNoticeBanner.classList.remove('hidden');
+            if (skipNoticeTimer) clearTimeout(skipNoticeTimer);
+            skipNoticeTimer = setTimeout(() => {
+                hideSkipNotice();
+            }, 4000);
+        }
+
+        function hideSkipNotice() {
+            if (skipNoticeTimer) {
+                clearTimeout(skipNoticeTimer);
+                skipNoticeTimer = null;
+            }
+            if (skipNoticeBanner) {
+                skipNoticeBanner.classList.add('hidden');
+            }
         }
 
         function showError(msg, ytUrl = null) {
+            hideSkipNotice();
             errorMessage.textContent = msg;
             errorBanner.classList.remove('hidden');
+            playbackErrorOverlay.classList.add('hidden');
 
             if (ytUrl) {
                 errorYtLink.href = ytUrl;
                 errorYtLinkText.textContent = ytUrl;
                 errorYtLink.classList.remove('hidden');
-
-                overlayErrorDesc.textContent = msg;
-                overlayYtLink.href = ytUrl;
-                overlayYtRawUrl.href = ytUrl;
-                overlayYtRawUrl.textContent = ytUrl;
-                playbackErrorOverlay.classList.remove('hidden');
             } else {
                 errorYtLink.classList.add('hidden');
-                playbackErrorOverlay.classList.add('hidden');
             }
         }
 
