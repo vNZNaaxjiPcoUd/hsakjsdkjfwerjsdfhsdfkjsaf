@@ -183,7 +183,7 @@
         <!-- 網址輸入框 -->
         <div class="relative flex-1 min-w-0">
             <input type="text" id="media-url-input" 
-                placeholder="貼上影片/播放清單網址、編碼字串、ID 或輸入 list..."
+                placeholder="貼上影片/播放清單網址、編碼字串或 ID..."
                 class="w-full h-9 pl-3 pr-8 bg-emeraldDark-950 border border-emeraldDark-800 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500/40 rounded-xl text-xs sm:text-sm text-emerald-50 placeholder-emerald-700/80 outline-none transition-all">
             <button id="btn-clear-input" onclick="clearInput()" title="清除"
                 class="hidden absolute inset-y-0 right-0 pr-2.5 flex items-center text-emerald-600 hover:text-emerald-300">
@@ -192,7 +192,7 @@
         </div>
 
         <!-- 播放按鈕 -->
-        <button id="btn-load-media" onclick="handleLoadMedia()" title="播放或開啟 list"
+        <button id="btn-load-media" onclick="handleLoadMedia()" title="播放"
             class="h-9 px-3 sm:px-3.5 bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-emeraldDark-950 font-semibold text-xs sm:text-sm rounded-xl transition-all flex items-center gap-1.5 shrink-0 shadow-sm shadow-emerald-500/20">
             <i class="fa-solid fa-play text-[11px]"></i>
             <span class="hidden sm:inline">播放</span>
@@ -286,13 +286,9 @@
             <div class="w-16 h-16 rounded-full bg-emeraldDark-900 border border-emeraldDark-800 flex items-center justify-center mb-4 text-emerald-500 shadow-inner">
                 <i class="fa-solid fa-wave-square text-2xl"></i>
             </div>
-            <p class="text-sm sm:text-base font-medium text-emerald-100 mb-1.5">貼上影片、播放清單連結或輸入 <code class="text-emerald-400">list</code></p>
-            <p class="text-xs text-emerald-500/80 mb-5">輸入 <code class="text-emerald-400">list</code> 可載入預設清單選單，亦支援 <code class="text-emerald-400">?list=清單ID&index=1</code> 自動播放</p>
+            <p class="text-sm sm:text-base font-medium text-emerald-100 mb-1.5">貼上影片、播放清單連結或媒體 ID</p>
+            <p class="text-xs text-emerald-500/80 mb-5">支援 YouTube 影片、播放清單、編碼字串與純聲音背景播放</p>
             <div class="flex flex-wrap items-center justify-center gap-2">
-                <button onclick="loadRemoteVideoList()" class="px-4 py-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 text-xs font-medium transition-colors flex items-center gap-2">
-                    <i class="fa-solid fa-list-ul text-emerald-400"></i>
-                    <span>開啟預設清單 (list)</span>
-                </button>
                 <button onclick="loadSampleMedia()" class="px-4 py-2 rounded-xl bg-emeraldDark-900 hover:bg-emeraldDark-800 text-emerald-300 border border-emeraldDark-700 text-xs font-medium transition-colors flex items-center gap-2">
                     <i class="fa-solid fa-wand-magic-sparkles text-emerald-400"></i>
                     <span>載入範例音訊測試</span>
@@ -300,7 +296,7 @@
             </div>
         </div>
 
-        <!-- 遠端預設清單選擇畫面（輸入 list 時於主顯示區呈現，z-40 確保覆蓋播放中的影片與音訊卡片） -->
+        <!-- 遠端清單選擇畫面（隱藏功能，z-40 確保覆蓋播放中的影片與音訊卡片） -->
         <div id="remote-list-view" class="hidden absolute inset-0 z-40 bg-emeraldDark-950 flex flex-col w-full h-full">
             <!-- 清單頂部標題與篩選列 -->
             <div class="shrink-0 px-4 py-3 sm:px-6 bg-emeraldDark-900/90 border-b border-emeraldDark-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
@@ -352,13 +348,13 @@
                 <div class="w-12 h-12 rounded-full bg-red-500/15 border border-red-500/30 flex items-center justify-center text-red-400 mb-3">
                     <i class="fa-solid fa-cloud-exclamation text-lg"></i>
                 </div>
-                <p class="text-sm font-semibold text-emerald-50 mb-1">無法載入預設清單</p>
+                <p class="text-sm font-semibold text-emerald-50 mb-1">無法載入清單</p>
                 <p id="remote-list-error-msg" class="text-xs text-red-300/90 mb-4 break-words">連線失敗或跨來源存取受限，請稍後再試。</p>
                 <div class="flex items-center gap-2">
                     <button onclick="loadRemoteVideoList(true)" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-emeraldDark-950 font-semibold text-xs transition-colors">
                         重新嘗試
                     </button>
-                    <button onclick="closeRemoteListView()" class="px-4 py-2 rounded-xl bg-emeraldDark-900 hover:bg-emerald-800 border border-emeraldDark-700 text-emerald-300 text-xs transition-colors">
+                    <button onclick="closeRemoteListView()" class="px-4 py-2 rounded-xl bg-emeraldDark-900 hover:bg-emeraldDark-800 border border-emeraldDark-700 text-emerald-300 text-xs transition-colors">
                         返回播放器
                     </button>
                 </div>
