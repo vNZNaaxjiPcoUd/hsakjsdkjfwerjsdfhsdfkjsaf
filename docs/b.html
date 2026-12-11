@@ -51,6 +51,22 @@
             -webkit-tap-highlight-color: transparent;
         }
 
+        /* 自訂捲動軸（用於主顯示區清單捲動） */
+        .emerald-scroll::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        .emerald-scroll::-webkit-scrollbar-track {
+            background: rgba(6, 11, 8, 0.6);
+        }
+        .emerald-scroll::-webkit-scrollbar-thumb {
+            background: rgba(16, 185, 129, 0.25);
+            border-radius: 999px;
+        }
+        .emerald-scroll::-webkit-scrollbar-thumb:hover {
+            background: rgba(16, 185, 129, 0.45);
+        }
+
         /* 自訂 Range Slider (翠綠主題時間軸與音量條) */
         input[type="range"].emerald-slider {
             -webkit-appearance: none;
@@ -167,7 +183,7 @@
         <!-- 網址輸入框 -->
         <div class="relative flex-1 min-w-0">
             <input type="text" id="media-url-input" 
-                placeholder="貼上影片/播放清單網址、編碼字串或 ID..."
+                placeholder="貼上影片/播放清單網址、編碼字串、ID 或輸入 list..."
                 class="w-full h-9 pl-3 pr-8 bg-emeraldDark-950 border border-emeraldDark-800 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500/40 rounded-xl text-xs sm:text-sm text-emerald-50 placeholder-emerald-700/80 outline-none transition-all">
             <button id="btn-clear-input" onclick="clearInput()" title="清除"
                 class="hidden absolute inset-y-0 right-0 pr-2.5 flex items-center text-emerald-600 hover:text-emerald-300">
@@ -176,7 +192,7 @@
         </div>
 
         <!-- 播放按鈕 -->
-        <button id="btn-load-media" onclick="handleLoadMedia()" title="播放"
+        <button id="btn-load-media" onclick="handleLoadMedia()" title="播放或開啟 list"
             class="h-9 px-3 sm:px-3.5 bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-emeraldDark-950 font-semibold text-xs sm:text-sm rounded-xl transition-all flex items-center gap-1.5 shrink-0 shadow-sm shadow-emerald-500/20">
             <i class="fa-solid fa-play text-[11px]"></i>
             <span class="hidden sm:inline">播放</span>
@@ -270,12 +286,91 @@
             <div class="w-16 h-16 rounded-full bg-emeraldDark-900 border border-emeraldDark-800 flex items-center justify-center mb-4 text-emerald-500 shadow-inner">
                 <i class="fa-solid fa-wave-square text-2xl"></i>
             </div>
-            <p class="text-sm sm:text-base font-medium text-emerald-100 mb-1.5">貼上影片或播放清單連結立即播放</p>
-            <p class="text-xs text-emerald-500/80 mb-5">支援在網址後方加上 <code class="text-emerald-400">?list=清單ID&index=1</code> 或 <code class="text-emerald-400">?影片網址</code> 自動載入播放</p>
-            <button onclick="loadSampleMedia()" class="px-4 py-2 rounded-xl bg-emeraldDark-900 hover:bg-emeraldDark-800 text-emerald-300 border border-emeraldDark-700 text-xs font-medium transition-colors flex items-center gap-2">
-                <i class="fa-solid fa-wand-magic-sparkles text-emerald-400"></i>
-                <span>載入範例音訊測試</span>
-            </button>
+            <p class="text-sm sm:text-base font-medium text-emerald-100 mb-1.5">貼上影片、播放清單連結或輸入 <code class="text-emerald-400">list</code></p>
+            <p class="text-xs text-emerald-500/80 mb-5">輸入 <code class="text-emerald-400">list</code> 可載入預設清單選單，亦支援 <code class="text-emerald-400">?list=清單ID&index=1</code> 自動播放</p>
+            <div class="flex flex-wrap items-center justify-center gap-2">
+                <button onclick="loadRemoteVideoList()" class="px-4 py-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 text-xs font-medium transition-colors flex items-center gap-2">
+                    <i class="fa-solid fa-list-ul text-emerald-400"></i>
+                    <span>開啟預設清單 (list)</span>
+                </button>
+                <button onclick="loadSampleMedia()" class="px-4 py-2 rounded-xl bg-emeraldDark-900 hover:bg-emeraldDark-800 text-emerald-300 border border-emeraldDark-700 text-xs font-medium transition-colors flex items-center gap-2">
+                    <i class="fa-solid fa-wand-magic-sparkles text-emerald-400"></i>
+                    <span>載入範例音訊測試</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- 遠端預設清單選擇畫面（輸入 list 時於主顯示區呈現，z-40 確保覆蓋播放中的影片與音訊卡片） -->
+        <div id="remote-list-view" class="hidden absolute inset-0 z-40 bg-emeraldDark-950 flex flex-col w-full h-full">
+            <!-- 清單頂部標題與篩選列 -->
+            <div class="shrink-0 px-4 py-3 sm:px-6 bg-emeraldDark-900/90 border-b border-emeraldDark-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="w-8 h-8 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0">
+                        <i class="fa-solid fa-list-ul text-sm"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-2">
+                            <h2 class="text-sm sm:text-base font-bold text-emerald-50 truncate">媒體快捷清單</h2>
+                            <span id="remote-list-count" class="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-[11px] font-mono text-emerald-300 shrink-0">0 項</span>
+                        </div>
+                        <p class="text-[11px] text-emerald-400/70 truncate">點選項目立即載入影片或播放清單</p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <!-- 關鍵字篩選框 -->
+                    <div class="relative flex-1 sm:w-52">
+                        <i class="fa-solid fa-magnifying-glass text-[11px] text-emerald-500/70 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                        <input type="text" id="remote-list-filter" oninput="filterRemoteList(this.value)"
+                            placeholder="篩選名稱或內容..."
+                            class="w-full h-8 pl-7 pr-2.5 bg-emeraldDark-950 border border-emeraldDark-800 focus:border-emerald-500 rounded-xl text-xs text-emerald-100 placeholder-emerald-700 outline-none transition-colors">
+                    </div>
+
+                    <button onclick="loadRemoteVideoList(true)" title="重新抓取清單"
+                        class="h-8 px-2.5 rounded-xl bg-emeraldDark-950 hover:bg-emeraldDark-800 border border-emeraldDark-800 hover:border-emerald-500/40 text-emerald-300 text-xs flex items-center gap-1.5 shrink-0 transition-colors">
+                        <i class="fa-solid fa-arrows-rotate text-[11px]"></i>
+                        <span class="hidden sm:inline">重整</span>
+                    </button>
+
+                    <button onclick="closeRemoteListView()" title="關閉清單"
+                        class="h-8 px-2.5 rounded-xl bg-emeraldDark-950 hover:bg-emeraldDark-800 border border-emeraldDark-800 hover:border-red-500/40 text-emerald-300 hover:text-red-300 text-xs flex items-center gap-1.5 shrink-0 transition-colors">
+                        <i class="fa-solid fa-xmark text-xs"></i>
+                        <span class="hidden sm:inline">關閉</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 載入中狀態 -->
+            <div id="remote-list-loading" class="hidden flex-1 flex flex-col items-center justify-center p-6 text-center">
+                <div class="w-10 h-10 rounded-full border-2 border-emerald-500/20 border-t-emerald-400 animate-spin mb-3"></div>
+                <p class="text-xs sm:text-sm text-emerald-200 font-medium">正在取得清單資料...</p>
+                <p class="text-[11px] text-emerald-500/80 mt-1">https://h.jwint.net/videoListForPlayer.json</p>
+            </div>
+
+            <!-- 取得失敗狀態 -->
+            <div id="remote-list-error" class="hidden flex-1 flex flex-col items-center justify-center p-6 text-center max-w-md mx-auto">
+                <div class="w-12 h-12 rounded-full bg-red-500/15 border border-red-500/30 flex items-center justify-center text-red-400 mb-3">
+                    <i class="fa-solid fa-cloud-exclamation text-lg"></i>
+                </div>
+                <p class="text-sm font-semibold text-emerald-50 mb-1">無法載入預設清單</p>
+                <p id="remote-list-error-msg" class="text-xs text-red-300/90 mb-4 break-words">連線失敗或跨來源存取受限，請稍後再試。</p>
+                <div class="flex items-center gap-2">
+                    <button onclick="loadRemoteVideoList(true)" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-emeraldDark-950 font-semibold text-xs transition-colors">
+                        重新嘗試
+                    </button>
+                    <button onclick="closeRemoteListView()" class="px-4 py-2 rounded-xl bg-emeraldDark-900 hover:bg-emerald-800 border border-emeraldDark-700 text-emerald-300 text-xs transition-colors">
+                        返回播放器
+                    </button>
+                </div>
+            </div>
+
+            <!-- 清單卡片網格區 -->
+            <div id="remote-list-grid-wrapper" class="flex-1 min-h-0 overflow-y-auto emerald-scroll p-3 sm:p-5">
+                <div id="remote-list-grid" class="max-w-5xl mx-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-3"></div>
+                <div id="remote-list-empty-filter" class="hidden py-12 text-center text-xs text-emerald-500/80">
+                    找不到符合篩選條件的項目
+                </div>
+            </div>
         </div>
 
         <!-- 無法嵌入播放時的備用外連引導卡片（預設隱藏，錯誤時主畫面回到預設畫面） -->
@@ -306,7 +401,7 @@
         <div id="audio-card" class="hidden w-full h-full flex flex-col items-center justify-center p-6 relative overflow-hidden">
             <!-- 背景微光暈 -->
             <div id="audio-bg-blur" class="absolute inset-0 opacity-15 bg-cover bg-center blur-3xl scale-125 pointer-events-none"></div>
-            <div class="absolute inset-0 bg-radial from-emerald-900/10 via-emeraldDark-950/80 to-emeraldDark-950 pointer-events-none"></div>
+            <div class="absolute inset-0 bg-[radial-gradient(circle,rgba(6,78,59,0.15)_0%,rgba(6,11,8,0.85)_70%,#060b08_100%)] pointer-events-none"></div>
 
             <!-- 圓形黑膠封面 -->
             <div class="relative z-10 w-36 h-36 sm:w-48 sm:h-48 md:w-56 md:h-56 rounded-full p-2 bg-gradient-to-tr from-emerald-900/60 via-emeraldDark-800 to-emerald-500/30 border border-emerald-500/30 shadow-2xl shadow-emerald-950 mb-5 flex items-center justify-center">
@@ -476,6 +571,7 @@
         // 全域狀態與 DOM 快取
         // ==========================================
         const DEFAULT_PAGE_TITLE = 'VideoPlayer';
+        const REMOTE_LIST_JSON_URL = 'https://h.jwint.net/videoListForPlayer.json';
         const FIXED_ID_PREFIX = 'FsdGVkX19JAx6y6XDUsl0czQsdOahaolUSW';
         const FIXED_ID_SUFFIX = 'TiT62peYwEcQqvk4bBB7Kb5cBGVAW';
         const STORAGE_KEY_LAST_SESSION = 'vp_last_session_v1';
@@ -496,10 +592,15 @@
         let currentMode = 'video';
         let isSeeking = false;
         let progressInterval = null;
+        let lastSingleLoopSeekAt = 0;
         let currentSpeed = 1.0;
         let loopMode = 'all'; // 'all' (重複整個列表) | 'one' (重複單曲) | 'off' (不重複)
         let isShuffleEnabled = false;
+        let reapplyShuffleOnPlay = false;
         let shouldBePlaying = false;
+
+        // 遠端預設清單快取
+        let cachedRemoteListEntries = null;
 
         // 背景音訊保活與防休眠狀態
         let keepAliveAudioCtx = null;
@@ -528,6 +629,17 @@
         const controlsPanel = document.getElementById('controls-panel');
         const progressBarContainer = document.getElementById('progress-bar-container');
         const btnUnmuteOverlay = document.getElementById('btn-unmute-overlay');
+
+        // 遠端清單 DOM
+        const remoteListView = document.getElementById('remote-list-view');
+        const remoteListCount = document.getElementById('remote-list-count');
+        const remoteListFilter = document.getElementById('remote-list-filter');
+        const remoteListLoading = document.getElementById('remote-list-loading');
+        const remoteListError = document.getElementById('remote-list-error');
+        const remoteListErrorMsg = document.getElementById('remote-list-error-msg');
+        const remoteListGridWrapper = document.getElementById('remote-list-grid-wrapper');
+        const remoteListGrid = document.getElementById('remote-list-grid');
+        const remoteListEmptyFilter = document.getElementById('remote-list-empty-filter');
 
         const playlistControls = document.getElementById('playlist-controls');
         const playlistTrackSelect = document.getElementById('playlist-track-select');
@@ -709,9 +821,17 @@
             updateProgressBarVisibility();
             initMediaSessionHandlers();
             initBackgroundStabilityListeners();
+            initAudioContextGestureResume();
 
             const autoUrl = parseQueryMediaUrl();
             if (autoUrl) {
+                if (autoUrl.trim().toLowerCase() === 'list') {
+                    urlInput.value = 'list';
+                    toggleClearButton();
+                    loadRemoteVideoList();
+                    return;
+                }
+
                 const cleanedInput = normalizeWrappedInput(autoUrl);
                 urlInput.value = cleanedInput;
                 toggleClearButton();
@@ -787,6 +907,24 @@
             }
 
             return trimmed;
+        }
+
+        /**
+         * 監聽首次使用者互動：若頁面自動載入導致 AudioContext 處於 suspended 狀態，於首次點擊或按鍵時恢復
+         */
+        function initAudioContextGestureResume() {
+            const resumeOnGesture = () => {
+                if (currentMode === 'audio' && (shouldBePlaying || (keepAliveAudioCtx && keepAliveAudioCtx.state === 'suspended'))) {
+                    ensureAudioKeepAliveRunning();
+                    if (shouldBePlaying) {
+                        requestScreenWakeLock();
+                    }
+                }
+            };
+
+            ['pointerdown', 'touchstart', 'keydown'].forEach((evt) => {
+                document.addEventListener(evt, resumeOnGesture, { passive: true });
+            });
         }
 
         /**
@@ -876,7 +1014,7 @@
         }
 
         /**
-         * 解析 window.location.search 支援多種格式（包含 ?list=&index=、?v=&list=&index=、?網址、?url=）
+         * 解析 window.location.search 支援多種格式（包含 ?list、?list=&index=、?v=&list=&index=、?網址、?url=）
          */
         function parseQueryMediaUrl() {
             const rawSearch = window.location.search;
@@ -923,6 +1061,187 @@
             }
 
             return queryContent;
+        }
+
+        // ==========================================
+        // 1.5 遠端預設清單載入與主顯示區渲染 (input === 'list')
+        // ==========================================
+        async function loadRemoteVideoList(forceRefresh = false) {
+            hideError();
+            hideSkipNotice();
+            emptyState.classList.add('hidden');
+            playbackErrorOverlay.classList.add('hidden');
+            remoteListView.classList.remove('hidden');
+
+            if (!forceRefresh && Array.isArray(cachedRemoteListEntries)) {
+                remoteListLoading.classList.add('hidden');
+                remoteListError.classList.add('hidden');
+                remoteListGridWrapper.classList.remove('hidden');
+                renderRemoteListEntries(cachedRemoteListEntries);
+                return;
+            }
+
+            remoteListLoading.classList.remove('hidden');
+            remoteListError.classList.add('hidden');
+            remoteListGridWrapper.classList.add('hidden');
+
+            try {
+                const fetchUrl = forceRefresh
+                    ? `${REMOTE_LIST_JSON_URL}?t=${Date.now()}`
+                    : REMOTE_LIST_JSON_URL;
+                const response = await fetch(fetchUrl, { cache: 'no-store' });
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status} ${response.statusText}`);
+                }
+
+                const rawText = await response.text();
+                const parsedObj = parseFlexibleJsonObject(rawText);
+
+                const entries = Object.entries(parsedObj)
+                    .map(([key, val]) => {
+                        const cleanKey = String(key || '').trim();
+                        const cleanVal = String(val ?? '').trim();
+                        if (!cleanKey || !cleanVal || cleanVal.toUpperCase() === 'URL') {
+                            return null;
+                        }
+                        const target = extractMediaTarget(cleanVal);
+                        let itemType = 'link'; // 'playlist' | 'video' | 'link'
+                        if (target) {
+                            itemType = target.listId ? 'playlist' : 'video';
+                        }
+                        return {
+                            key: cleanKey,
+                            rawValue: cleanVal,
+                            target,
+                            itemType
+                        };
+                    })
+                    .filter(Boolean);
+
+                cachedRemoteListEntries = entries;
+                remoteListLoading.classList.add('hidden');
+                remoteListGridWrapper.classList.remove('hidden');
+                renderRemoteListEntries(entries);
+            } catch (err) {
+                remoteListLoading.classList.add('hidden');
+                remoteListGridWrapper.classList.add('hidden');
+                remoteListError.classList.remove('hidden');
+                remoteListErrorMsg.textContent = `無法從 ${REMOTE_LIST_JSON_URL} 取得清單（${err.message || '網路或跨來源錯誤'}）。`;
+            }
+        }
+
+        /**
+         * 解析 JSON 物件（相容標準 JSON 與尾隨逗號等輕微格式偏差）
+         */
+        function parseFlexibleJsonObject(rawText) {
+            try {
+                return JSON.parse(rawText);
+            } catch (e) {
+                const cleaned = rawText
+                    .replace(/^\uFEFF/, '')
+                    .replace(/,\s*([}\]])/g, '$1');
+                return JSON.parse(cleaned);
+            }
+        }
+
+        function renderRemoteListEntries(entries) {
+            remoteListFilter.value = '';
+            remoteListEmptyFilter.classList.add('hidden');
+            remoteListCount.textContent = `${entries.length} 項`;
+
+            const fragment = document.createDocumentFragment();
+            entries.forEach((item) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.dataset.searchText = `${item.key} ${item.rawValue}`.toLowerCase();
+                btn.className = 'remote-list-card group text-left p-3.5 rounded-2xl bg-emeraldDark-900/90 hover:bg-emeraldDark-800/90 border border-emeraldDark-800 hover:border-emerald-500/60 transition-all active:scale-[0.99] flex items-start gap-3 shadow-sm';
+
+                let iconHtml = '';
+                let badgeHtml = '';
+                if (item.itemType === 'playlist') {
+                    iconHtml = '<div class="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center shrink-0 group-hover:bg-emerald-500 group-hover:text-emeraldDark-950 transition-colors"><i class="fa-solid fa-layer-group text-sm"></i></div>';
+                    badgeHtml = '<span class="px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-[10px] font-semibold text-emerald-300 shrink-0">播放清單</span>';
+                } else if (item.itemType === 'video') {
+                    iconHtml = '<div class="w-9 h-9 rounded-xl bg-teal-500/15 border border-teal-500/30 text-teal-300 flex items-center justify-center shrink-0 group-hover:bg-emerald-500 group-hover:text-emeraldDark-950 transition-colors"><i class="fa-solid fa-play text-xs ml-0.5"></i></div>';
+                    badgeHtml = '<span class="px-2 py-0.5 rounded-md bg-teal-500/15 border border-teal-500/30 text-[10px] font-semibold text-teal-300 shrink-0">單曲影片</span>';
+                } else {
+                    iconHtml = '<div class="w-9 h-9 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-300 flex items-center justify-center shrink-0 group-hover:bg-amber-400 group-hover:text-emeraldDark-950 transition-colors"><i class="fa-solid fa-arrow-up-right-from-square text-xs"></i></div>';
+                    badgeHtml = '<span class="px-2 py-0.5 rounded-md bg-amber-500/10 border border-amber-500/25 text-[10px] font-medium text-amber-300 shrink-0">外部連結</span>';
+                }
+
+                const escapedKey = escapeHtml(item.key);
+                const escapedVal = escapeHtml(item.rawValue);
+
+                btn.innerHTML = `
+                    ${iconHtml}
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-center justify-between gap-2 mb-1">
+                            <span class="text-sm font-bold text-emerald-50 group-hover:text-emerald-300 truncate">${escapedKey}</span>
+                            ${badgeHtml}
+                        </div>
+                        <p class="text-[11px] font-mono text-emerald-400/65 truncate">${escapedVal}</p>
+                    </div>
+                `;
+
+                btn.addEventListener('click', () => handleSelectRemoteListItem(item));
+                fragment.appendChild(btn);
+            });
+
+            remoteListGrid.innerHTML = '';
+            remoteListGrid.appendChild(fragment);
+        }
+
+        function filterRemoteList(keyword) {
+            const q = String(keyword || '').trim().toLowerCase();
+            const cards = remoteListGrid.querySelectorAll('.remote-list-card');
+            let visibleCount = 0;
+
+            cards.forEach((card) => {
+                const hay = card.dataset.searchText || '';
+                const matched = !q || hay.includes(q);
+                card.classList.toggle('hidden', !matched);
+                if (matched) visibleCount += 1;
+            });
+
+            remoteListCount.textContent = q
+                ? `${visibleCount} / ${cards.length} 項`
+                : `${cards.length} 項`;
+            remoteListEmptyFilter.classList.toggle('hidden', visibleCount > 0 || cards.length === 0);
+        }
+
+        function handleSelectRemoteListItem(item) {
+            if (!item) return;
+
+            if (item.target) {
+                closeRemoteListView(false);
+                const cleaned = normalizeWrappedInput(item.rawValue);
+                urlInput.value = cleaned;
+                toggleClearButton();
+                handleLoadMedia(item.rawValue);
+            } else if (/^https?:\/\//i.test(item.rawValue)) {
+                window.open(item.rawValue, '_blank', 'noopener,noreferrer');
+            } else {
+                closeRemoteListView(false);
+                urlInput.value = item.rawValue;
+                toggleClearButton();
+                handleLoadMedia(item.rawValue);
+            }
+        }
+
+        function closeRemoteListView(restoreFallback = true) {
+            remoteListView.classList.add('hidden');
+            if (restoreFallback && !currentMediaId && !currentListId) {
+                emptyState.classList.remove('hidden');
+            }
+        }
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
         }
 
         // ==========================================
@@ -1058,7 +1377,9 @@
                 videoId = videoMatch[1];
             }
 
-            const listMatch = trimmed.match(/[?&]list=([a-zA-Z0-9_-]+)/i);
+            // 支援標準 ?list=PL... 與簡寫 ?PL...（例如 https://h.jwint.net/ytListPly?PLM5wZwYN...）
+            const listMatch = trimmed.match(/[?&](?:list=)?((?:PL|UU|LL|FL|RD|OLAK5uy_)[a-zA-Z0-9_-]{10,})/i)
+                || trimmed.match(/[?&]list=([a-zA-Z0-9_-]+)/i);
             if (listMatch) {
                 listId = listMatch[1];
             }
@@ -1107,6 +1428,15 @@
             hideError();
             hideSkipNotice();
             const sourceText = typeof rawSource === 'string' && rawSource.trim() ? rawSource.trim() : urlInput.value;
+
+            // 輸入 list（不論大小寫）時，抓取遠端 JSON 清單並於主顯示區呈現
+            if (sourceText.trim().toLowerCase() === 'list') {
+                loadRemoteVideoList();
+                return;
+            }
+
+            closeRemoteListView(false);
+
             const normalized = normalizeWrappedInput(sourceText);
             if (urlInput.value !== normalized) {
                 urlInput.value = normalized;
@@ -1185,10 +1515,12 @@
             let shareListId = currentListId;
             let shareIndex = null;
 
-            if (mediaPlayer && typeof mediaPlayer.getPlaylistIndex === 'function') {
-                const playerIdx = mediaPlayer.getPlaylistIndex();
-                if (typeof playerIdx === 'number' && playerIdx >= 0) {
-                    shareIndex = playerIdx;
+            if (mediaPlayer && typeof mediaPlayer.getPlaylist === 'function') {
+                const list = mediaPlayer.getPlaylist();
+                const rawIdx = typeof mediaPlayer.getPlaylistIndex === 'function' ? mediaPlayer.getPlaylistIndex() : -1;
+                const resolvedIdx = resolveActualPlaylistIndex(list, rawIdx);
+                if (resolvedIdx >= 0) {
+                    shareIndex = resolvedIdx;
                 }
             }
             if (shareIndex === null && lastKnownPlaylistIndex >= 0) {
@@ -1291,6 +1623,7 @@
         function createOrLoadPlayer(target) {
             const { videoId, listId, savedIndex } = target;
             hideError();
+            closeRemoteListView(false);
             emptyState.classList.add('hidden');
             playerWrapper.classList.remove('hidden');
             controlsPanel.classList.remove('opacity-45', 'pointer-events-none');
@@ -1386,6 +1719,7 @@
             currentPlayerSignature = null;
             lastKnownPlaylistIndex = -1;
             pendingPlaylistJumpIndex = null;
+            reapplyShuffleOnPlay = false;
             failedPlaylistIndices.clear();
             consecutivePlaylistErrors = 0;
             document.title = DEFAULT_PAGE_TITLE;
@@ -1410,6 +1744,7 @@
             audioCard.classList.add('hidden');
             playbackErrorOverlay.classList.add('hidden');
             btnUnmuteOverlay.classList.add('hidden');
+            remoteListView.classList.add('hidden');
             emptyState.classList.remove('hidden');
 
             controlsPanel.classList.add('opacity-45', 'pointer-events-none');
@@ -1504,11 +1839,21 @@
                     }
                 }
 
+                // 若剛完成隨機模式下的手動指定選曲，於穩定播放後恢復洗牌狀態
+                if (reapplyShuffleOnPlay) {
+                    reapplyShuffleOnPlay = false;
+                    if (isShuffleEnabled && mediaPlayer && typeof mediaPlayer.setShuffle === 'function') {
+                        mediaPlayer.setShuffle(true);
+                    }
+                }
+
                 // 播放成功：重設連續失敗計數，並把目前曲目移出失敗集合
                 consecutivePlaylistErrors = 0;
-                if (mediaPlayer && typeof mediaPlayer.getPlaylistIndex === 'function') {
-                    const activeIdx = mediaPlayer.getPlaylistIndex();
-                    if (typeof activeIdx === 'number' && activeIdx >= 0) {
+                if (mediaPlayer && typeof mediaPlayer.getPlaylist === 'function') {
+                    const list = mediaPlayer.getPlaylist();
+                    const rawIdx = typeof mediaPlayer.getPlaylistIndex === 'function' ? mediaPlayer.getPlaylistIndex() : -1;
+                    const activeIdx = resolveActualPlaylistIndex(list, rawIdx);
+                    if (activeIdx >= 0) {
                         failedPlaylistIndices.delete(activeIdx);
                     }
                 }
@@ -1544,9 +1889,14 @@
                 stopAudioKeepAlive();
                 releaseScreenWakeLock();
             } else if (state === YT.PlayerState.ENDED) {
-                // 1. 重複單曲模式
+                // 1. 重複單曲模式（備援：若未在結尾前 0.8 秒提前觸發 seekTo，則由此拉回）
                 if (loopMode === 'one' && mediaPlayer) {
+                    lastSingleLoopSeekAt = Date.now();
                     if (isPlaylistActive() && typeof mediaPlayer.playVideoAt === 'function' && lastKnownPlaylistIndex >= 0) {
+                        if (isShuffleEnabled && typeof mediaPlayer.setShuffle === 'function') {
+                            mediaPlayer.setShuffle(false);
+                            reapplyShuffleOnPlay = true;
+                        }
                         mediaPlayer.playVideoAt(lastKnownPlaylistIndex);
                         if (typeof mediaPlayer.seekTo === 'function') {
                             mediaPlayer.seekTo(0, true);
@@ -1653,14 +2003,9 @@
                 const playlist = typeof mediaPlayer.getPlaylist === 'function' ? mediaPlayer.getPlaylist() : null;
                 const totalTracks = Array.isArray(playlist) ? playlist.length : 0;
 
-                let failedIdx = typeof mediaPlayer.getPlaylistIndex === 'function' ? mediaPlayer.getPlaylistIndex() : -1;
-                if ((typeof failedIdx !== 'number' || failedIdx < 0) && totalTracks > 0 && currentMediaId) {
-                    const idxById = playlist.indexOf(currentMediaId);
-                    if (idxById >= 0) {
-                        failedIdx = idxById;
-                    }
-                }
-                if (typeof failedIdx !== 'number' || failedIdx < 0) {
+                const rawIdx = typeof mediaPlayer.getPlaylistIndex === 'function' ? mediaPlayer.getPlaylistIndex() : -1;
+                let failedIdx = resolveActualPlaylistIndex(playlist, rawIdx);
+                if (failedIdx < 0) {
                     failedIdx = lastKnownPlaylistIndex >= 0 ? lastKnownPlaylistIndex : 0;
                 }
 
@@ -1693,6 +2038,10 @@
 
                         setTimeout(() => {
                             if (mediaPlayer && typeof mediaPlayer.playVideoAt === 'function') {
+                                if (isShuffleEnabled && typeof mediaPlayer.setShuffle === 'function') {
+                                    mediaPlayer.setShuffle(false);
+                                    reapplyShuffleOnPlay = true;
+                                }
                                 mediaPlayer.playVideoAt(nextIdx);
                             }
                         }, 300);
@@ -1762,14 +2111,16 @@
                 if (data.video_id) {
                     currentMediaId = data.video_id;
 
-                    const playlistIdx = typeof mediaPlayer.getPlaylistIndex === 'function'
+                    const playlist = typeof mediaPlayer.getPlaylist === 'function' ? mediaPlayer.getPlaylist() : null;
+                    const rawIdx = typeof mediaPlayer.getPlaylistIndex === 'function'
                         ? mediaPlayer.getPlaylistIndex()
-                        : null;
-                    if (typeof playlistIdx === 'number' && playlistIdx >= 0) {
-                        lastKnownPlaylistIndex = playlistIdx;
+                        : -1;
+                    const resolvedIdx = resolveActualPlaylistIndex(playlist, rawIdx);
+                    if (resolvedIdx >= 0) {
+                        lastKnownPlaylistIndex = resolvedIdx;
                     }
-                    const effectiveIdx = (typeof playlistIdx === 'number' && playlistIdx >= 0)
-                        ? playlistIdx
+                    const effectiveIdx = resolvedIdx >= 0
+                        ? resolvedIdx
                         : (lastKnownPlaylistIndex >= 0 ? lastKnownPlaylistIndex : null);
 
                     if (currentListId) {
@@ -1869,6 +2220,22 @@
             return false;
         }
 
+        /**
+         * 解析目前曲目在原始播放清單中的真實索引（避免開啟隨機播放後索引與下拉選單錯位）
+         */
+        function resolveActualPlaylistIndex(playlist, rawIndex) {
+            if (Array.isArray(playlist) && playlist.length > 0 && currentMediaId) {
+                const idxById = playlist.indexOf(currentMediaId);
+                if (idxById >= 0) {
+                    return idxById;
+                }
+            }
+            if (typeof rawIndex === 'number' && rawIndex >= 0) {
+                return rawIndex;
+            }
+            return -1;
+        }
+
         function updatePlaylistControlsVisibility() {
             if (isPlaylistActive()) {
                 playlistControls.classList.remove('hidden');
@@ -1892,9 +2259,10 @@
             const rawIdx = (mediaPlayer && typeof mediaPlayer.getPlaylistIndex === 'function')
                 ? mediaPlayer.getPlaylistIndex()
                 : -1;
+            const resolvedIdx = resolveActualPlaylistIndex(list, rawIdx);
 
-            const currentIdx = (typeof rawIdx === 'number' && rawIdx >= 0)
-                ? rawIdx
+            const currentIdx = resolvedIdx >= 0
+                ? resolvedIdx
                 : (lastKnownPlaylistIndex >= 0 ? lastKnownPlaylistIndex : 0);
 
             const hasKnownTotal = Array.isArray(list) && list.length > 0;
@@ -1944,6 +2312,11 @@
                     savePlaylistTrack(currentListId, targetVideoId, trackIdx);
                     saveLastPlayedSession(targetVideoId, currentListId, trackIdx);
                 }
+                // 若隨機播放開啟中，先暫時解除洗牌確保 playVideoAt(trackIdx) 精準對應原始清單順序，待 PLAYING 後恢復
+                if (isShuffleEnabled && typeof mediaPlayer.setShuffle === 'function') {
+                    mediaPlayer.setShuffle(false);
+                    reapplyShuffleOnPlay = true;
+                }
                 mediaPlayer.playVideoAt(trackIdx);
                 updatePlaylistBadge();
                 setTimeout(() => {
@@ -1967,10 +2340,11 @@
             updatePlaylistTrackSelector();
             playlistBadge.classList.remove('hidden');
             const loopTag = loopMode === 'one' ? ' · 單曲循環' : '';
-            if (mediaPlayer && typeof mediaPlayer.getPlaylist === 'function' && typeof mediaPlayer.getPlaylistIndex === 'function') {
+            if (mediaPlayer && typeof mediaPlayer.getPlaylist === 'function') {
                 const list = mediaPlayer.getPlaylist();
-                const idx = mediaPlayer.getPlaylistIndex();
-                if (Array.isArray(list) && list.length > 0 && typeof idx === 'number' && idx >= 0) {
+                const rawIdx = typeof mediaPlayer.getPlaylistIndex === 'function' ? mediaPlayer.getPlaylistIndex() : -1;
+                const idx = resolveActualPlaylistIndex(list, rawIdx);
+                if (Array.isArray(list) && list.length > 0 && idx >= 0) {
                     const shuffleTag = isShuffleEnabled ? ' · 隨機' : '';
                     playlistBadge.textContent = `播放清單 · 第 ${idx + 1} / ${list.length} 首${shuffleTag}${loopTag}`;
                     return;
@@ -1995,9 +2369,16 @@
             if (typeof mediaPlayer.getPlaylist === 'function' && typeof mediaPlayer.playVideoAt === 'function') {
                 const list = mediaPlayer.getPlaylist();
                 const firstVideoId = Array.isArray(list) && list.length > 0 ? list[0] : null;
+                if (firstVideoId) {
+                    currentMediaId = firstVideoId;
+                }
                 if (currentListId) {
                     savePlaylistTrack(currentListId, firstVideoId, 0);
                     saveLastPlayedSession(firstVideoId, currentListId, 0);
+                }
+                if (isShuffleEnabled && typeof mediaPlayer.setShuffle === 'function') {
+                    mediaPlayer.setShuffle(false);
+                    reapplyShuffleOnPlay = true;
                 }
                 mediaPlayer.playVideoAt(0);
                 if (typeof mediaPlayer.seekTo === 'function') {
@@ -2042,6 +2423,7 @@
 
         function toggleShuffle() {
             isShuffleEnabled = !isShuffleEnabled;
+            reapplyShuffleOnPlay = false;
             btnShuffle.setAttribute('aria-pressed', String(isShuffleEnabled));
 
             if (isShuffleEnabled) {
@@ -2243,13 +2625,34 @@
             updateProgressUI(seekToTime, duration);
         });
 
+        /**
+         * 播放清單單曲循環提前接軌：在結尾前 0.8 秒提早跳回 0 秒，避免播放器觸發下一首載入再被拉回
+         */
+        function checkPlaylistSingleLoopPreempt() {
+            if (loopMode !== 'one' || !isPlaylistActive() || !mediaPlayer) return;
+            if (typeof mediaPlayer.getPlayerState !== 'function' || mediaPlayer.getPlayerState() !== YT.PlayerState.PLAYING) return;
+            if (typeof mediaPlayer.getCurrentTime !== 'function' || typeof mediaPlayer.getDuration !== 'function') return;
+
+            const current = mediaPlayer.getCurrentTime() || 0;
+            const duration = mediaPlayer.getDuration() || 0;
+            if (duration <= 1.5) return;
+
+            const remaining = duration - current;
+            if (remaining > 0 && remaining <= 0.8 && (Date.now() - lastSingleLoopSeekAt) > 1500) {
+                lastSingleLoopSeekAt = Date.now();
+                mediaPlayer.seekTo(0, true);
+                updateProgressUI(0, duration);
+            }
+        }
+
         function startProgressTimer() {
             stopProgressTimer();
             progressInterval = setInterval(() => {
                 if (!isSeeking) {
                     updateProgressUI();
                 }
-            }, 500);
+                checkPlaylistSingleLoopPreempt();
+            }, 250);
         }
 
         function stopProgressTimer() {
