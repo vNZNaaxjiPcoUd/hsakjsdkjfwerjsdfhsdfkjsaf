@@ -492,7 +492,11 @@
 
                 <!-- 播放 / 暫停、快轉與三段式重複播放 -->
                 <div class="flex items-center gap-1 sm:gap-1.5">
-                    <button onclick="skipTime(-30)" title="倒退 10 秒"
+                    <button onclick="skipTime(-300)" title="倒退 300 秒"
+                        class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-emeraldDark-950 hover:bg-emeraldDark-800 border border-emeraldDark-800 text-emerald-300 flex items-center justify-center transition-all active:scale-95">
+                        <i class="fa-solid fa-rotate-left text-xs"></i>
+                    </button>
+                    <button onclick="skipTime(-10)" title="倒退 10 秒"
                         class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-emeraldDark-950 hover:bg-emeraldDark-800 border border-emeraldDark-800 text-emerald-300 flex items-center justify-center transition-all active:scale-95">
                         <i class="fa-solid fa-rotate-left text-xs"></i>
                     </button>
@@ -502,7 +506,11 @@
                         <i id="icon-play-pause" class="fa-solid fa-play text-sm ml-0.5"></i>
                     </button>
 
-                    <button onclick="skipTime(30)" title="前進 10 秒"
+                    <button onclick="skipTime(10)" title="前進 10 秒"
+                        class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-emeraldDark-950 hover:bg-emeraldDark-800 border border-emeraldDark-800 text-emerald-300 flex items-center justify-center transition-all active:scale-95">
+                        <i class="fa-solid fa-rotate-right text-xs"></i>
+                    </button>
+                    <button onclick="skipTime(300)" title="前進 300 秒"
                         class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-emeraldDark-950 hover:bg-emeraldDark-800 border border-emeraldDark-800 text-emerald-300 flex items-center justify-center transition-all active:scale-95">
                         <i class="fa-solid fa-rotate-right text-xs"></i>
                     </button>
