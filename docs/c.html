@@ -492,7 +492,7 @@
 
                 <!-- 播放 / 暫停、快轉與三段式重複播放 -->
                 <div class="flex items-center gap-1 sm:gap-1.5">
-                    <button onclick="skipTime(-10)" title="倒退 10 秒"
+                    <button onclick="skipTime(-30)" title="倒退 10 秒"
                         class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-emeraldDark-950 hover:bg-emeraldDark-800 border border-emeraldDark-800 text-emerald-300 flex items-center justify-center transition-all active:scale-95">
                         <i class="fa-solid fa-rotate-left text-xs"></i>
                     </button>
@@ -502,17 +502,12 @@
                         <i id="icon-play-pause" class="fa-solid fa-play text-sm ml-0.5"></i>
                     </button>
 
-                    <button onclick="skipTime(10)" title="前進 10 秒"
+                    <button onclick="skipTime(30)" title="前進 10 秒"
                         class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-emeraldDark-950 hover:bg-emeraldDark-800 border border-emeraldDark-800 text-emerald-300 flex items-center justify-center transition-all active:scale-95">
                         <i class="fa-solid fa-rotate-right text-xs"></i>
                     </button>
 
-                    <!-- 重複播放切換按鈕（支援：重複整個列表 / 重複單曲 / 不重複） -->
-                    <button id="btn-loop" onclick="cycleLoopMode()" aria-label="重複播放模式" title="重複播放：重複整個列表（點擊切換為重複單曲）"
-                        class="relative w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/60 text-emerald-300 flex items-center justify-center transition-all active:scale-95">
-                        <i class="fa-solid fa-repeat text-xs"></i>
-                        <span id="loop-one-badge" class="hidden absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-emerald-400 text-emeraldDark-950 text-[9px] font-bold flex items-center justify-center leading-none shadow">1</span>
-                    </button>
+
                 </div>
 
                 <!-- 速度下拉選單 + 睡眠定時選單 + 音量控制 -->
@@ -536,6 +531,15 @@
                         </select>
                     </div>
 
+                    <div>
+                        <!-- 重複播放切換按鈕（支援：重複整個列表 / 重複單曲 / 不重複） -->
+                        <button id="btn-loop" onclick="cycleLoopMode()" aria-label="重複播放模式" title="重複播放：重複整個列表（點擊切換為重複單曲）"
+                            class="relative w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/60 text-emerald-300 flex items-center justify-center transition-all active:scale-95">
+                            <i class="fa-solid fa-repeat text-xs"></i>
+                            <span id="loop-one-badge" class="hidden absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-emerald-400 text-emeraldDark-950 text-[9px] font-bold flex items-center justify-center leading-none shadow">1</span>
+                        </button>
+                    </div>
+                    
                     <!-- 睡眠定時下拉選單（15分鐘間隔至2小時） -->
                     <div id="sleep-timer-box" class="flex items-center bg-emeraldDark-950 border border-emeraldDark-800 rounded-xl h-8 sm:h-9 px-1.5 transition-colors">
                         <i id="icon-sleep-timer" class="fa-regular fa-clock text-xs text-emerald-400/80 ml-1 shrink-0"></i>
